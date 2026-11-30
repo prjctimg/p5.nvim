@@ -155,6 +155,9 @@ Configure p5.nvim using the setup function: >
        port = 8000,
        auto_start = false,
        auto_open_browser = true,
+       browser = "gui",               -- "gui" | "terminal-browser"
+       browser_fallback = "gui",      -- "gui" | "log"
+       browser_split = "right",       -- "right" | "left" | "down" | "up"
        verbose = false,
        live_reload = {
          enabled = true,

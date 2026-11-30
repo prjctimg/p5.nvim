@@ -575,6 +575,71 @@ C.find_chrome = function()
 	return nil
 end
 
+C.terminal_browsers = {
+	{ name = "terminal-browser", cmd = "terminal-browser", split = true },
+	{ name = "browsh", cmd = "browsh", split = false },
+	{ name = "carbonyl", cmd = "carbonyl", split = false },
+	{ name = "chawan", cmd = "cha", split = false },
+	{ name = "links2", cmd = "links2", split = false },
+	{ name = "elinks", cmd = "elinks", split = false },
+	{ name = "w3m", cmd = "w3m", split = false },
+	{ name = "lynx", cmd = "lynx", split = false },
+}
+
+C.detect_terminal = function()
+	local env = vim.env
+	if env.TMUX then
+		return "tmux"
+	end
+	if env.ZELLIJ then
+		return "zellij"
+	end
+	if env.KITTY_WINDOW_ID or env.KITTY_PID then
+		return "kitty"
+	end
+	if env.WEZTERM_PANE or env.WEZTERM_EXECUTABLE then
+		return "wezterm"
+	end
+	local tp = env.TERM_PROGRAM or ""
+	if tp == "ghostty" then
+		return "ghostty"
+	end
+	if tp == "iTerm.app" then
+		return "iterm2"
+	end
+	if tp == "Apple_Terminal" then
+		return "apple_terminal"
+	end
+	if tp == "WezTerm" then
+		return "wezterm"
+	end
+	if env.KONSOLE_VERSION then
+		return "konsole"
+	end
+	if env.ALACRITTY_WINDOW_ID or env.ALACRITTY_SOCKET then
+		return "alacritty"
+	end
+	if env.WT_SESSION then
+		return "windows_terminal"
+	end
+	if env.VTE_VERSION then
+		return "vte"
+	end
+	return "unknown"
+end
+
+C.terminal_supports_split = function(term)
+	local supported = {
+		tmux = true,
+		zellij = true,
+		kitty = true,
+		wezterm = true,
+		ghostty = true,
+		iterm2 = true,
+	}
+	return supported[term] == true
+end
+
 -- Execute steps sequentially, each receiving a next() callback
 C.step_runner = function(steps, cb)
 	local i = 1
