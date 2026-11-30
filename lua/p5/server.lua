@@ -5,6 +5,16 @@ local cdp = require("p5.cdp")
 local project = require("p5.project")
 local notify = core.notify
 
+local function slog(msg, level)
+	local port = S.port
+	if port and S.server_job then
+		local body = vim.json.encode({ type = "console", level = level or "info", message = msg, source = "p5nvim", timestamp = os.date("!%Y-%m-%dT%H:%M:%SZ") })
+		vim.fn.jobstart({ "curl", "-s", "-X", "POST", "http://localhost:" .. port .. "/api/console/log", "-H", "Content-Type: application/json", "-d", body }, { detach = true })
+		return
+	end
+	notify(msg, level or "info")
+end
+
 local user_stopped = false
 local server_starting = false
 local install_job = nil
@@ -12,6 +22,9 @@ local install_job = nil
 S.config = {
 	port = 8000,
 	auto_open_browser = true,
+	browser = "gui", -- "gui" | "terminal-browser"
+	browser_fallback = "gui", -- "gui" | "log"
+	browser_split = "right",
 	verbose = false,
 	live_reload = {
 		enabled = true,
@@ -29,18 +42,10 @@ S.config = {
 local function server_bin()
 	local root = core.plugin_root()
 	local names = { "p5d", "p5d.exe" }
-	local bases = {
-		root .. "/",
-		root .. "/srv/target/release/",
-		root .. "/srv/target/debug/",
-		root .. "/srv/",
-	}
-	for _, base in ipairs(bases) do
-		for _, name in ipairs(names) do
-			local p = base .. name
-			if core.is_file(p) then
-				return p
-			end
+	for _, name in ipairs(names) do
+		local p = root .. "/" .. name
+		if core.is_file(p) then
+			return p
 		end
 	end
 	local in_path = vim.fn.exepath("p5d")
@@ -70,19 +75,19 @@ local function install_binary(cb)
 	else
 		cmd = { script }
 	end
-	notify("Installing p5d server binary...", "info")
+	slog("Installing p5d server binary...", "info")
 	install_job = vim.fn.jobstart(cmd, {
 		cwd = core.plugin_root(),
 		on_exit = function(_, code)
 			install_job = nil
 			vim.schedule(function()
 				if code == 0 and server_bin() then
-					notify("p5d installed", "ok")
+					slog("p5d installed", "info")
 					if cb then
 						cb(true)
 					end
 				else
-					notify("p5d install failed (exit " .. tostring(code) .. "). Run ./scripts/install-p5d.sh manually.", "warn")
+					slog("p5d install failed (exit " .. tostring(code) .. "). Run ./scripts/install-p5d.sh manually.", "warn")
 					if cb then
 						cb(false, "exit " .. tostring(code))
 					end
@@ -194,61 +199,20 @@ S.start = function(port)
 	end
 
 	S.port = port
-	S.type = "native"
 
 	S.server_job = vim.fn.jobstart(cmd, {
 		detach = true,
 		cwd = buffer_dir,
-		on_stdout = function(_, data)
-			if not data then
-				return
-			end
-			for _, line in ipairs(data) do
-				if line == "" then
-					goto continue
-				end
-				local level = line:match("%f[%w](ERROR)%f[%W]")
-					or line:match("%f[%w](WARN)%f[%W]")
-					or line:match("%f[%w](INFO)%f[%W]")
-					or line:match("%f[%w](DEBUG)%f[%W]")
-					or line:match("%f[%w](LOG)%f[%W]")
-					or line:match("^%[browser%]%s+%[(%w+)%]")
-				level = (level or ""):upper()
-				local hl = "Normal"
-				if level == "ERROR" then
-					hl = "ErrorMsg"
-				elseif level == "WARN" or level == "WARNING" then
-					hl = "WarningMsg"
-				elseif level == "INFO" then
-					hl = "MoreMsg"
-				elseif level == "DEBUG" then
-					hl = "Comment"
-				end
-				vim.schedule(function()
-					pcall(vim.api.nvim_echo, { { line, hl } }, true, {})
-				end)
-				::continue::
-			end
-		end,
-		on_stderr = function(_, data)
-			if data and #data > 0 and data[1] ~= "" then
-				local error_msg = table.concat(data, " ")
-				if error_msg:match("Address already in use") then
-					notify("Port " .. port .. " is already in use. Try a different port.", "warn")
-				elseif error_msg:match("Permission denied") or error_msg:match("EACCES") then
-					notify("Permission denied. Check if port " .. port .. " requires elevated privileges.", "warn")
-				else
-					notify("Server: " .. error_msg, "warn")
-				end
-			end
-		end,
+		on_stdout = function(_, _) end,
+		on_stderr = function(_, _) end,
 		on_exit = function(_, exit_code, event)
 			pcall(cdp.close)
 			vim.api.nvim_exec_autocmds("User", { pattern = "P5ServerStopped" })
+			S.server_job = nil
 
 			if not user_stopped then
 				if exit_code == 0 then
-					notify("🛑 Server stopped", "info")
+					slog("Server stopped", "info")
 				else
 					local reason = ""
 					if event == "exit" then
@@ -258,13 +222,10 @@ S.start = function(port)
 					else
 						reason = " (event: " .. (event or "unknown") .. ")"
 					end
-					notify("Server stopped with code " .. exit_code .. reason, "warn")
+					slog("Server stopped with code " .. exit_code .. reason, "warn")
 				end
 			end
 			user_stopped = false
-
-			S.server_job = nil
-			S.type = nil
 		end,
 	})
 
@@ -272,11 +233,11 @@ S.start = function(port)
 		server_starting = false
 		local url = "http://localhost:" .. port
 		local cdp_enabled = S.config.cdp and S.config.cdp.enabled
-		local msg = "Server started (native) at " .. url
+		local msg = "Server started at " .. url
 		if cdp_enabled then
 			msg = msg .. " (CDP enabled)"
 		end
-		notify(msg, "ok")
+		slog(msg, "info")
 		vim.api.nvim_exec_autocmds("User", { pattern = "P5ServerStarted" })
 
 		vim.defer_fn(function()
@@ -284,7 +245,7 @@ S.start = function(port)
 		end, 500)
 
 		if S.config.auto_open_browser ~= false and not cdp_enabled then
-			vim.defer_fn(function()
+			local function open_gui()
 				local chrome_cmd = core.find_chrome()
 				if chrome_cmd then
 					vim.fn.jobstart({ chrome_cmd, url }, {
@@ -295,28 +256,67 @@ S.start = function(port)
 							end
 						end,
 					})
-				else
-					local open_cmd
-					if vim.fn.has("unix") == 1 then
-						if vim.fn.has("mac") == 1 then
-							open_cmd = { "open", url }
-						else
-							open_cmd = { "xdg-open", url }
-						end
-					elseif vim.fn.has("win32") == 1 then
-						open_cmd = { "cmd", "/c", "start", "", url }
+					return
+				end
+				local open_cmd
+				if vim.fn.has("unix") == 1 then
+					if vim.fn.has("mac") == 1 then
+						open_cmd = { "open", url }
 					else
 						open_cmd = { "xdg-open", url }
 					end
-
-					vim.fn.jobstart(open_cmd, {
-						detach = true,
-						on_exit = function(_, exit_code)
-							if exit_code ~= 0 then
-								notify("Please open manually: " .. url, "info")
+				elseif vim.fn.has("win32") == 1 then
+					open_cmd = { "cmd", "/c", "start", "", url }
+				else
+					open_cmd = { "xdg-open", url }
+				end
+				vim.fn.jobstart(open_cmd, {
+					detach = true,
+					on_exit = function(_, exit_code)
+						if exit_code ~= 0 then
+							notify("Please open manually: " .. url, "info")
+						end
+					end,
+				})
+			end
+			local function open_terminal_browser()
+				local term = core.detect_terminal()
+				local can_split = core.terminal_supports_split(term) and core.is_cmd("terminal-browser")
+				if not can_split then
+					local fallback = S.config.browser_fallback or "gui"
+					if fallback == "log" then
+						notify("Open in browser: " .. url, "info")
+					else
+						open_gui()
+					end
+					return
+				end
+				local split = S.config.browser_split or "right"
+				local cmd = { "terminal-browser", "open", url, "--split", split }
+				vim.fn.jobstart(cmd, {
+					detach = true,
+					on_exit = function(_, exit_code)
+						if exit_code ~= 0 then
+							local fallback = S.config.browser_fallback or "gui"
+							if fallback == "log" then
+								notify("Open in browser: " .. url, "info")
+							else
+								open_gui()
 							end
-						end,
-					})
+						end
+					end,
+				})
+			end
+			vim.defer_fn(function()
+				local browser = S.config.browser
+				local use_terminal = browser == "terminal-browser"
+					or browser == "terminal"
+					or browser == true
+					or S.config.terminal_browser == true
+				if use_terminal then
+					open_terminal_browser()
+				else
+					open_gui()
 				end
 			end, 500)
 		end
@@ -327,18 +327,17 @@ end
 
 S.stop_server = function()
 	if not S.server_job then
-		notify("No server running", "info")
+		slog("No server running", "info")
 		return
 	end
 
 	user_stopped = true
 	vim.fn.jobstop(S.server_job)
 	S.server_job = nil
-	S.type = nil
 
 	cdp.close()
 
-	notify("🛑 Server stopped", "info")
+	slog("Server stopped", "info")
 end
 
 return S

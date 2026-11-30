@@ -4,6 +4,8 @@ set -euo pipefail
 PLUGIN_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BIN_NAME="p5d"
 INSTALL_DIR="${HOME}/.local/bin"
+P5D_REPO="${P5D_REPO:-https://github.com/prjctimg/p5d.git}"
+P5D_RELEASES="${P5D_RELEASES:-https://github.com/prjctimg/p5d/releases/latest/download}"
 
 log() { printf '[p5.nvim] %s\n' "$*" >&2; }
 
@@ -70,14 +72,14 @@ download_prebuilt() {
     ext="zip"
   fi
   local archive="${BIN_NAME}-${platform}.${ext}"
-  local url="https://github.com/prjctimg/p5.nvim/releases/latest/download/${archive}"
+  local url="${P5D_RELEASES}/${archive}"
   local tmp
   tmp="$(mktemp -d 2>/dev/null || mktemp -d -t p5d)"
 
   cleanup() { rm -rf "$tmp"; }
   trap cleanup RETURN
 
-  log "Trying prebuilt binary: $platform"
+  log "Trying prebuilt binary: $platform ($url)"
   if have curl; then
     curl -fsSL "$url" -o "$tmp/$archive" || return 1
   elif have wget; then
@@ -102,7 +104,6 @@ download_prebuilt() {
   local binfile="${BIN_NAME}${EXE_SUFFIX}"
   local extracted="$tmp/${BIN_NAME}-${platform}/${binfile}"
   if [ ! -f "$extracted" ]; then
-    # fallback: search for binary in extracted contents
     extracted="$(find "$tmp" -type f \( -name "$BIN_NAME" -o -name "${BIN_NAME}.exe" \) | head -n 1 || true)"
   fi
   [ -n "$extracted" ] && [ -f "$extracted" ] || return 1
@@ -111,19 +112,29 @@ download_prebuilt() {
   return 0
 }
 
-build_local() {
-  log "Building $BIN_NAME locally (cargo build --release)..."
+build_from_repo() {
+  log "Cloning and building $BIN_NAME from $P5D_REPO ..."
+  if ! have git; then
+    log "git not found; cannot clone p5d repo."
+    return 1
+  fi
   if ! have cargo; then
-    log "cargo not found and no prebuilt binary available for this platform."
-    exit 1
+    log "cargo not found; cannot build p5d from source."
+    return 1
   fi
-  (cd "$PLUGIN_ROOT/srv" && cargo build --release)
+  local tmp
+  tmp="$(mktemp -d 2>/dev/null || mktemp -d -t p5d)"
+  cleanup() { rm -rf "$tmp"; }
+  trap cleanup RETURN
+
+  git clone --depth 1 "$P5D_REPO" "$tmp/p5d" || return 1
+  (cd "$tmp/p5d" && cargo build --release) || return 1
+
   local binfile="${BIN_NAME}${EXE_SUFFIX}"
-  if [ ! -f "$PLUGIN_ROOT/srv/target/release/$binfile" ]; then
-    log "Build finished but binary not found at srv/target/release/$binfile"
-    exit 1
-  fi
-  install_copy "$PLUGIN_ROOT/srv/target/release/$binfile"
+  local built="$tmp/p5d/target/release/$binfile"
+  [ -f "$built" ] || return 1
+  install_copy "$built"
+  return 0
 }
 
 main() {
@@ -135,11 +146,17 @@ main() {
   fi
 
   if [ -z "$platform" ]; then
-    log "No prebuilt binary mapping for $(uname -s)/$(uname -m); falling back to local build."
+    log "No prebuilt binary mapping for $(uname -s)/$(uname -m)."
   else
-    log "Prebuilt binary unavailable for $platform; falling back to local build."
+    log "Prebuilt binary unavailable for $platform."
   fi
-  build_local
+
+  if build_from_repo; then
+    exit 0
+  fi
+
+  log "Failed to install p5d. Install cargo or download a release from https://github.com/prjctimg/p5d/releases"
+  exit 1
 }
 
 main "$@"

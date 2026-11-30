@@ -44,8 +44,10 @@
 ## Requirements 📋
 
 - `nvim` >= 0.11.0
-- Rust toolchain (`cargo`) to build the bundled dev server, or a prebuilt `p5d` binary in the plugin root / on your `PATH`
 - `curl` (used by CDP panel / console streaming integration)
+- `p5d` daemon binary (auto-installed by the plugin, or install manually)
+
+> `p5d` is a standalone, editor-agnostic daemon: <https://github.com/prjctimg/p5d>
 
 ---
 
@@ -65,7 +67,7 @@
 }
 ```
 
-> The install step tries to download a prebuilt `p5d` binary for your platform from [GitHub Releases](https://github.com/prjctimg/p5.nvim/releases). If no matching prebuilt is available, it falls back to building locally with Cargo (`srv/`). The binary is installed to `~/.local/bin/p5d` (ensure it is in your `PATH`) and copied into the plugin root. The plugin looks for `p5d` in the plugin root, `srv/target/{release,debug}/p5d`, and on your `PATH`.
+> The install step downloads a prebuilt `p5d` binary for your platform from [p5d Releases](https://github.com/prjctimg/p5d/releases) when available. If no matching prebuilt is available, it clones [prjctimg/p5d](https://github.com/prjctimg/p5d), builds it with Cargo, installs the binary, and cleans up build artifacts. The binary is installed to `~/.local/bin/p5d` (ensure it is in your `PATH`) and copied into the plugin root.
 
 ---
 
@@ -443,6 +445,9 @@ require("p5").setup({
   server = {
     port = 8000,                    -- Server port
     auto_open_browser = true,      -- Open browser automatically
+    browser = "gui",               -- "gui" | "terminal-browser"
+    browser_fallback = "gui",      -- "gui" | "log" when terminal-browser split is unavailable
+    browser_split = "right",       -- "right" | "left" | "down" | "up"
     verbose = false,               -- Pretty p5d logs in terminal (--verbose)
 
     -- Live reload settings

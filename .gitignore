@@ -16,9 +16,7 @@ Thumbs.db
 *.swo
 *.tmp
 
-# Rust server build artifacts
-/srv/target/
-/srv/Cargo.lock
+# p5d binary (fetched/built by scripts/install-p5d.sh)
 /p5d
 /p5d.exe
 
