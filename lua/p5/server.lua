@@ -113,6 +113,64 @@ S.ensure_binary = function(cb)
 	install_binary(cb)
 end
 
+local function version_gte(a, b)
+	return core.cmp_version(a, b) >= 0
+end
+
+S.check_update = function(opts)
+	opts = opts or {}
+	local bin = server_bin()
+	local function fetch_latest(cb)
+		local cmd
+		if vim.fn.executable("curl") == 1 then
+			cmd = { "curl", "-fsSL", "https://api.github.com/repos/prjctimg/p5d/releases/latest" }
+		elseif vim.fn.executable("wget") == 1 then
+			cmd = { "wget", "-qO-", "https://api.github.com/repos/prjctimg/p5d/releases/latest" }
+		else
+			cb(nil)
+			return
+		end
+		vim.fn.jobstart(cmd, {
+			stdout_buffered = true,
+			on_stdout = function(_, data)
+				local raw = table.concat(data or {}, "\n")
+				local ok, j = pcall(vim.json.decode, raw)
+				if ok and type(j) == "table" and type(j.tag_name) == "string" then
+					cb((j.tag_name:gsub("^v", "")))
+				else
+					cb(nil)
+				end
+			end,
+			on_exit = function(_, code)
+				if code ~= 0 then cb(nil) end
+			end,
+		})
+	end
+
+	local function maybe_update(latest)
+		if not latest or latest == "" then return end
+		if not bin then
+			install_binary()
+			return
+		end
+		vim.fn.jobstart({ bin, "--version" }, {
+			stdout_buffered = true,
+			on_stdout = function(_, data)
+				local local_v = table.concat(data or {}, "\n"):gsub("%s+", ""):gsub("^v", "")
+				if local_v == "" then return end
+				vim.schedule(function()
+					if not version_gte(local_v, latest) then
+						slog("p5d update available: " .. local_v .. " -> " .. latest, "info")
+						install_binary()
+					end
+				end)
+			end,
+		})
+	end
+
+	fetch_latest(maybe_update)
+end
+
 S.start = function(port)
 	if S.server_job or server_starting then
 		return

@@ -239,7 +239,9 @@ I.setup = function(opts)
 	})
 
 	vim.defer_fn(function()
-		server.ensure_binary()
+		server.ensure_binary(function()
+			server.check_update()
+		end)
 	end, 100)
 end
 
