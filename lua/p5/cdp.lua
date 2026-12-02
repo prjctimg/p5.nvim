@@ -65,6 +65,7 @@ C.state = {
 	mode = nil,
 	browser_launched = false,
 	chrome_temp_dir = nil,
+	browser_job = nil,
 	sse_buffer = "",
 	sse = {
 		attempts = 0,
@@ -133,15 +134,25 @@ local function launch_browser()
 	if url then
 		table.insert(args, url)
 	end
-	vim.fn.jobstart(args, { detach = true })
+	C.state.browser_job = vim.fn.jobstart(args, { detach = true })
 	notify("CDP: launched " .. chrome_cmd .. " with remote debugging on port " .. C.config.remote_debugging_port, "info")
 end
 
 local function close_browser()
 	local temp_dir = C.state.chrome_temp_dir
+	local job = C.state.browser_job
 	C.state.chrome_temp_dir = nil
-	if C.config.close_browser_on_close and temp_dir then
-		vim.fn.system({ "pkill", "-f", "--", temp_dir })
+	C.state.browser_job = nil
+	if not C.config.close_browser_on_close then
+		return
+	end
+	if job then
+		pcall(vim.fn.jobstop, job)
+	end
+	if temp_dir then
+		if vim.fn.has("win32") ~= 1 then
+			vim.fn.system({ "pkill", "-f", "--", temp_dir })
+		end
 		vim.fn.delete(temp_dir, "rf")
 	end
 end
