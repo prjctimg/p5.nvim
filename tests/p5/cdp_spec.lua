@@ -20,8 +20,6 @@ describe("cdp", function()
 		cdp.state.mode = nil
 		cdp.state.browser_launched = false
 		cdp.state.sse.attempts = 0
-		cdp.state.terminal.attempts = 0
-		cdp.state.terminal.timer = nil
 		cdp.tab_data = {
 			console = {},
 			network = {},
@@ -405,41 +403,7 @@ describe("cdp", function()
 		end)
 	end)
 
-	describe("terminal fallback", function()
-		describe("_terminal_auto_clear", function()
-			it("creates a timer", function()
-				assert.is_nil(cdp.state.terminal.timer)
-				cdp._terminal_auto_clear()
-				assert.is_not_nil(cdp.state.terminal.timer)
-				cdp.state.terminal.timer:close()
-				cdp.state.terminal.timer = nil
-			end)
-		end)
-
-		describe("_terminal_clear", function()
-			it("does not crash without job_id", function()
-				cdp.state.job_id = nil
-				local ok, err = pcall(cdp._terminal_clear)
-				assert.is_true(ok, "_terminal_clear without job: " .. tostring(err))
-			end)
-		end)
-
-		describe("_terminal_reconnect", function()
-			it("respects max attempts and stops", function()
-				cdp.state.terminal.attempts = 5
-				cdp.state.terminal.max_attempts = 5
-				local ok, err = pcall(cdp._terminal_reconnect)
-				assert.is_true(ok, "reconnect at max attempts: " .. tostring(err))
-			end)
-
-			it("does not crash when window gone", function()
-				cdp.state.terminal.attempts = 0
-				cdp.state.win = nil
-				local ok, err = pcall(cdp._terminal_reconnect)
-				assert.is_true(ok, "reconnect with no win: " .. tostring(err))
-			end)
-		end)
-
+	describe("panel buffer", function()
 		describe("_sse_reconnect", function()
 			local orig_defer = vim.defer_fn
 			local orig_job = cdp._start_sse_job
@@ -449,7 +413,9 @@ describe("cdp", function()
 				delays = {}
 				cdp.state.sse.attempts = 0
 				cdp.state.buf = vim.api.nvim_create_buf(false, true)
-				cdp.state.connected = true
+				cdp.state.connected = false
+				server.server_job = 1
+				server.port = 9999
 				cdp._start_sse_job = function() end
 				vim.defer_fn = function(fn, ms)
 					table.insert(delays, ms)
@@ -473,23 +439,26 @@ describe("cdp", function()
 				assert.same(delays, expected)
 			end)
 
-			it("does not reconnect when disconnected or buffer gone", function()
-				cdp.state.connected = false
-				assert.is_false(cdp._sse_reconnect())
-				cdp.state.connected = true
+			it("does not reconnect when buffer gone or server stopped", function()
 				cdp.state.buf = nil
+				assert.is_false(cdp._sse_reconnect())
+				cdp.state.buf = vim.api.nvim_create_buf(false, true)
+				server.server_job = nil
 				assert.is_false(cdp._sse_reconnect())
 			end)
 		end)
 
 		describe("open/close", function()
-			it("mode is terminal when Chrome not found", function()
+			it("opens panel even when Chrome not found", function()
 				core.find_chrome = function()
 					return nil
 				end
 				local ok, err = pcall(cdp.open)
-				assert.is_true(ok, "open terminal fallback: " .. tostring(err))
-				assert.equals("terminal", cdp.state.mode)
+				assert.is_true(ok, "open panel fallback: " .. tostring(err))
+				assert.equals("panel", cdp.state.mode)
+				assert.is_not_nil(cdp.state.buf)
+				assert.is_true(vim.api.nvim_buf_is_valid(cdp.state.buf))
+				assert.equals("nofile", vim.bo[cdp.state.buf].buftype)
 				cdp.close()
 			end)
 

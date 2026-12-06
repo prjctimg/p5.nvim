@@ -7,13 +7,6 @@ local is_win = vim.api.nvim_win_is_valid
 local is_buf = vim.api.nvim_buf_is_valid
 local ns = { debug = vim.api.nvim_create_namespace("p5-cdp-debug") }
 
-local function disable_term_mode(buf_)
-	vim.cmd("stopinsert")
-	for _, k in ipairs({ "<Esc>", "<C-c>", "<C-[>" }) do
-		vim.keymap.set("t", k, "<C-\\><C-n>", { buffer = buf_ })
-	end
-end
-
 C.config = {
 	enabled = false,
 	remote_debugging_port = 9222,
@@ -72,14 +65,6 @@ C.state = {
 		max_attempts = 5,
 		delay = 1000,
 	},
-	terminal = {
-		timer = nil,
-		attempts = 0,
-		max_attempts = 5,
-		delay = 1000,
-		last_error = 0,
-		clear_interval = 30000,
-	},
 	info_cursor = 1,
 }
 
@@ -87,7 +72,15 @@ C.tab_data = {
 	console = {},
 	network = {},
 	eval = {},
-	debugger = { event = "resumed", callFrames = {}, reason = "", scopes = {}, this_value = "", breakpoints = {}, watches = {} },
+	debugger = {
+		event = "resumed",
+		callFrames = {},
+		reason = "",
+		scopes = {},
+		this_value = "",
+		breakpoints = {},
+		watches = {},
+	},
 	perf = {
 		fps = {},
 		heap = 0,
@@ -511,7 +504,7 @@ C._fmt_remote = function(obj)
 	if obj.value ~= nil then
 		local v = obj.value
 		if t == "string" then
-			return string.format('%q', tostring(v))
+			return string.format("%q", tostring(v))
 		end
 		return tostring(v)
 	end
@@ -538,7 +531,9 @@ C._eval_watch = function(idx)
 			local ok, result = pcall(vim.json.decode, text)
 			vim.schedule(function()
 				local ww = (C.tab_data.debugger.watches or {})[idx]
-				if not ww then return end
+				if not ww then
+					return
+				end
 				if ok and type(result) == "table" and result.result then
 					ww.value = C._fmt_remote(result.result)
 					ww.objectId = result.result.objectId
@@ -561,7 +556,9 @@ C._eval_watch = function(idx)
 					ww.value = "(unavailable)"
 					ww.objectId = nil
 				end
-				if C.state.active_tab == 4 then C.render_all() end
+				if C.state.active_tab == 4 then
+					C.render_all()
+				end
 			end)
 		end,
 	})
@@ -588,7 +585,9 @@ C.add_watch = function(expr)
 	if C.state.connected then
 		C._eval_watch(#watches)
 	else
-		if C.state.active_tab == 4 then C.render_all() end
+		if C.state.active_tab == 4 then
+			C.render_all()
+		end
 	end
 end
 
@@ -606,7 +605,9 @@ C.remove_watch = function()
 		if idx then
 			table.remove(watches, idx)
 			C.tab_data.debugger.watches = watches
-			if C.state.active_tab == 4 then C.render_all() end
+			if C.state.active_tab == 4 then
+				C.render_all()
+			end
 		end
 	end)
 end
@@ -615,32 +616,44 @@ C._expand_watch = function(idx)
 	local port = C.state.port
 	local w = (C.tab_data.debugger.watches or {})[idx]
 	if not port or not w or not w.objectId or not check_curl() then
-		if w then w.expanded = not w.expanded end
-		if C.state.active_tab == 4 then C.render_all() end
+		if w then
+			w.expanded = not w.expanded
+		end
+		if C.state.active_tab == 4 then
+			C.render_all()
+		end
 		return
 	end
 	if w.expanded and w.props then
 		w.expanded = false
-		if C.state.active_tab == 4 then C.render_all() end
+		if C.state.active_tab == 4 then
+			C.render_all()
+		end
 		return
 	end
 	http_request("POST", string.format("http://localhost:%d/api/cdp/properties", port), {
 		timeout = 10,
 		body = { objectId = w.objectId },
 		on_stdout = function(_, data)
-			if not data or #data == 0 then return end
+			if not data or #data == 0 then
+				return
+			end
 			local text = table.concat(data, "")
 			local ok, result = pcall(vim.json.decode, text)
 			vim.schedule(function()
 				local ww = (C.tab_data.debugger.watches or {})[idx]
-				if not ww then return end
+				if not ww then
+					return
+				end
 				if ok and type(result) == "table" and result.result then
 					local props = {}
 					for _, p in ipairs(result.result) do
 						if p.name ~= "__proto__" then
 							table.insert(props, { name = p.name, value = C._fmt_remote(p.value or {}), objectId = (p.value or {}).objectId })
 						end
-						if #props >= 30 then break end
+						if #props >= 30 then
+							break
+						end
 					end
 					ww.props = props
 					ww.expanded = true
@@ -648,7 +661,9 @@ C._expand_watch = function(idx)
 					ww.props = { { name = "(error)", value = "could not fetch properties" } }
 					ww.expanded = true
 				end
-				if C.state.active_tab == 4 then C.render_all() end
+				if C.state.active_tab == 4 then
+					C.render_all()
+				end
 			end)
 		end,
 	})
@@ -779,7 +794,6 @@ C.remove_breakpoint = function(id)
 	})
 end
 
-
 C.continue = function()
 	local port = C.state.port
 	if not port or not check_curl() then
@@ -844,25 +858,23 @@ C.open = function()
 	end
 	C.state.port = server.port
 
-	if not core.find_chrome() then
-		C._open_terminal()
-		return
-	end
-
-	if not C.config.enabled then
+	local has_chrome = core.find_chrome() ~= nil
+	if has_chrome and not C.config.enabled then
 		C.config.enabled = true
 		notify("CDP auto-enabled", "info")
 	end
-	if not C.state.browser_launched then
+	if has_chrome and not C.state.browser_launched then
 		C.state.browser_launched = true
 		vim.defer_fn(launch_browser, 300)
 	end
+
 	C.state.mode = "panel"
 	local buf = vim.api.nvim_create_buf(false, true)
 	set_opt("filetype", "p5-cdp", { buf = buf })
 	set_opt("buftype", "nofile", { buf = buf })
+	set_opt("bufhidden", "wipe", { buf = buf })
 	set_opt("swapfile", false, { buf = buf })
-	set_opt("modifiable", true, { buf = buf })
+	set_opt("modifiable", false, { buf = buf })
 
 	local pos = C.config.view.position or "below"
 	local height = C.config.view.height or math.floor(vim.o.lines * 0.3)
@@ -877,15 +889,18 @@ C.open = function()
 	set_opt("signcolumn", "no", { scope = "local", win = C.state.win })
 	set_opt("wrap", false, { scope = "local", win = C.state.win })
 	set_opt("cursorline", true, { scope = "local", win = C.state.win })
+
 	C.state.buf = buf
 	if C.config.keymaps ~= false then
 		C._set_keymaps(buf)
 	end
 	C.render_all()
 	C._start_sse_job()
-	if not C.state.connected then
+	if has_chrome and not C.state.connected then
 		vim.defer_fn(function()
-			C.connect()
+			if C.state.buf and is_buf(C.state.buf) then
+				C.connect()
+			end
 		end, 2000)
 	end
 	vim.api.nvim_create_autocmd("BufWinLeave", {
@@ -901,19 +916,9 @@ C.close = function()
 	if C.state.mode == "panel" then
 		C.disconnect()
 	end
-	if C.state.mode == "terminal" then
-		local has_snacks, snacks = pcall(require, "snacks")
-		if has_snacks and C.state.buf then
-			pcall(snacks.terminal.close, C.state.buf)
-		end
-	end
 	if C.state.job_id then
 		vim.fn.jobstop(C.state.job_id)
 		C.state.job_id = nil
-	end
-	if C.state.terminal and C.state.terminal.timer then
-		C.state.terminal.timer:close()
-		C.state.terminal.timer = nil
 	end
 	if C.state.win and is_win(C.state.win) then
 		pcall(vim.api.nvim_win_close, C.state.win, true)
@@ -928,9 +933,6 @@ C.close = function()
 	C.state.browser_launched = false
 	C.state.sse_buffer = ""
 	close_browser()
-	if C.state.terminal then
-		C.state.terminal.attempts = 0
-	end
 	C.state.sse.attempts = 0
 end
 
@@ -973,7 +975,15 @@ C._set_keymaps = function(buf)
 		local keys = { "console", "network", "eval", "debugger", "perf", "info" }
 		local dk = keys[k]
 		if dk == "debugger" then
-			C.tab_data.debugger = { event = "resumed", callFrames = {}, reason = "", scopes = {}, this_value = "", breakpoints = C.tab_data.debugger.breakpoints or {}, watches = C.tab_data.debugger.watches or {} }
+			C.tab_data.debugger = {
+				event = "resumed",
+				callFrames = {},
+				reason = "",
+				scopes = {},
+				this_value = "",
+				breakpoints = C.tab_data.debugger.breakpoints or {},
+				watches = C.tab_data.debugger.watches or {},
+			}
 		elseif dk == "eval" then
 			C.tab_data.eval = {}
 		elseif dk == "perf" then
@@ -1187,7 +1197,11 @@ C._start_sse_job = function()
 end
 
 C._sse_reconnect = function()
-	if not C.state.buf or not is_buf(C.state.buf) or not C.state.connected then
+	if not C.state.buf or not is_buf(C.state.buf) then
+		return false
+	end
+	local server = require("p5.server")
+	if not (server.server_job and server.port) then
 		return false
 	end
 	local s = C.state.sse
@@ -1197,23 +1211,48 @@ C._sse_reconnect = function()
 		return false
 	end
 	local delay = s.delay * (2 ^ (s.attempts - 1))
-	notify("CDP stream disconnected, reconnecting...", "info")
 	vim.defer_fn(function()
-		C._start_sse_job()
+		if C.state.buf and is_buf(C.state.buf) then
+			C._start_sse_job()
+		end
 	end, delay)
 	return true
+end
+
+C.push_console = function(level, message, source)
+	if not message or message == "" then
+		return
+	end
+	local entry = {
+		type = "console",
+		level = level or "info",
+		message = message,
+		source = source or "p5nvim",
+		timestamp = os.date("!%Y-%m-%dT%H:%M:%SZ"),
+	}
+	local cd = C.tab_data.console
+	table.insert(cd, entry)
+	if #cd > 1000 then
+		table.remove(cd, 1)
+	end
+	if C.state.buf and is_buf(C.state.buf) then
+		C.render_all()
+	end
 end
 
 C._on_event = function(data)
 	local t = data.type
 	if t == "console" then
 		local cd = C.tab_data.console
-		table.insert(cd, data)
-		if #cd > 1000 then
-			table.remove(cd, 1)
-		end
-		if C.state.active_tab == 1 then
-			C.render_all()
+		local last = cd[#cd]
+		if not (last and last.message == data.message and last.source == data.source and last.level == data.level) then
+			table.insert(cd, data)
+			if #cd > 1000 then
+				table.remove(cd, 1)
+			end
+			if C.state.active_tab == 1 then
+				C.render_all()
+			end
 		end
 	elseif t == "network" then
 		local nd = C.tab_data.network
@@ -1613,7 +1652,10 @@ C._render_network = function()
 	end
 	local lines = {}
 	table.insert(lines, " Method  Status  Time      Type/MIME           URL")
-	table.insert(lines, " ──────  ──────  ────────  ─────────────────  ───")
+	table.insert(
+		lines,
+		" ──────  ──────  ────────  ─────────────────  ───"
+	)
 	for _, entry in ipairs(data) do
 		local method = entry.method or "GET"
 		local status = entry.error and "FAIL" or (entry.status and tostring(entry.status) or "?")
@@ -1624,7 +1666,9 @@ C._render_network = function()
 			local size_s = kb >= 1024 and string.format("%.1fMB", kb / 1024) or string.format("%.1fKB", kb)
 			info = (info ~= "" and (info .. " ") or "") .. size_s
 		end
-		if info == "" then info = "-" end
+		if info == "" then
+			info = "-"
+		end
 		local url = entry.url or ""
 		local label = string.format(" %-6s  %-6s  %-8s  %-17s  %s", method, status, dur, info:sub(1, 17), url)
 		table.insert(lines, label)
@@ -1850,137 +1894,6 @@ C._render_info = function()
 	table.insert(lines, "   K/J   navigate symbols")
 	table.insert(lines, "   r     refresh")
 	return lines
-end
-
-C._open_terminal = function(reconnecting)
-	local has_snacks, snacks = pcall(require, "snacks")
-	C.state.mode = "terminal"
-	local t = C.state.terminal
-	t.connected = false
-	if not reconnecting then
-		t.attempts = 0
-	end
-
-	local url = string.format("http://localhost:%d/api/console/stream", C.state.port)
-	local pos = C.config.view.position or "below"
-	local height = C.config.view.height or math.floor(vim.o.lines * 0.3)
-	local split_cmd = core.split_cmd[pos] or core.split_cmd.below
-
-	if has_snacks then
-		local term = snacks.terminal({ "curl", "-s", "-N", url }, {
-			win = {
-				title = "p5-console",
-				---@diagnostic disable-next-line: assign-type-mismatch
-				position = pos == "below" and "bottom" or pos,
-				size = height,
-			},
-			auto_close = false,
-			scrollback = 1000,
-			interactive = false,
-			keys = {
-				q = "hide",
-				["<C-c>"] = "hide",
-				j = "scroll_down",
-				k = "scroll_up",
-				G = "scroll_to_bottom",
-				gg = "scroll_to_top",
-				["<C-d>"] = "page_down",
-				["<C-u>"] = "page_up",
-			},
-		})
-		C.state.win = term.win
-		C.state.buf = term.buf
-		disable_term_mode(C.state.buf)
-		C._terminal_auto_clear()
-		return
-	end
-
-	-- Manual terminal fallback (no snacks)
-	vim.cmd(split_cmd:format(height))
-	local win = vim.api.nvim_get_current_win()
-	local buf = vim.api.nvim_create_buf(false, true)
-	vim.api.nvim_win_set_buf(win, buf)
-	vim.api.nvim_set_current_win(win)
-
-	set_opt("filetype", "log", { buf = buf })
-	set_opt("scrollback", 1000, { buf = buf })
-
-	C.state.job_id = vim.fn.termopen({ "curl", "-s", "-N", url }, {
-		on_exit = function(_, exit_code, _)
-			vim.schedule(function()
-				C.state.job_id = nil
-				if exit_code ~= 0 and C.state.mode == "terminal" then
-					t.last_error = os.time()
-					notify("Console connection lost", "warn")
-					C._terminal_reconnect()
-				end
-			end)
-		end,
-	})
-
-	C.state.win = win
-	C.state.buf = buf
-
-	set_opt("wrap", true, { scope = "local", win = win })
-	set_opt("number", false, { scope = "local", win = win })
-	set_opt("relativenumber", false, { scope = "local", win = win })
-	set_opt("signcolumn", "no", { scope = "local", win = win })
-
-	local km = vim.keymap.set
-	km("n", "q", C.close, { buffer = buf, desc = "Hide console" })
-	km("n", "c", C._terminal_clear, { buffer = buf, desc = "Clear console" })
-	km("n", "<C-c>", C.close, { buffer = buf, desc = "Hide console" })
-	disable_term_mode(buf)
-	C._terminal_auto_clear()
-end
-
-C._terminal_reconnect = function()
-	local t = C.state.terminal
-	if not C.state.buf then
-		return
-	end
-	if t.attempts >= t.max_attempts then
-		notify("Console reconnection failed: max attempts reached", "warn")
-		return
-	end
-	local delay = t.delay * (2 ^ t.attempts)
-	t.attempts = t.attempts + 1
-	vim.defer_fn(function()
-		if C.state.win and is_win(C.state.win) and C.state.mode == "terminal" then
-			notify(string.format("Reconnecting to console (attempt %d)...", t.attempts), "info")
-			C._open_terminal(true)
-		end
-	end, delay)
-end
-
-C._terminal_auto_clear = function()
-	local t = C.state.terminal
-	if t.timer then
-		t.timer:close()
-	end
-	t.timer = vim.uv.new_timer()
-	if t.timer then
-		t.timer:start(t.clear_interval, t.clear_interval, function()
-			vim.schedule(function()
-				if not C.state.buf or not is_buf(C.state.buf) or C.state.mode ~= "terminal" then
-					return
-				end
-				local now = os.time()
-				if now - t.last_error > 30 then
-					local lc = vim.api.nvim_buf_line_count(C.state.buf)
-					if lc > 100 then
-						pcall(vim.api.nvim_buf_set_lines, C.state.buf, 0, lc - 50, false, {})
-					end
-				end
-			end)
-		end)
-	end
-end
-
-C._terminal_clear = function()
-	if C.state.buf and is_buf(C.state.buf) and C.state.job_id then
-		vim.api.nvim_chan_send(C.state.job_id, "\027[H\027[2J")
-	end
 end
 
 return C

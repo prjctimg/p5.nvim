@@ -7,12 +7,33 @@ local notify = core.notify
 
 local function slog(msg, level)
 	local port = S.port
+	level = level or "info"
+	pcall(function()
+		local cdpmod = require("p5.cdp")
+		cdpmod.push_console(level, msg, "p5nvim")
+	end)
 	if port and S.server_job then
-		local body = vim.json.encode({ type = "console", level = level or "info", message = msg, source = "p5nvim", timestamp = os.date("!%Y-%m-%dT%H:%M:%SZ") })
-		vim.fn.jobstart({ "curl", "-s", "-X", "POST", "http://localhost:" .. port .. "/api/console/log", "-H", "Content-Type: application/json", "-d", body }, { detach = true })
+		local body = vim.json.encode({
+			type = "console",
+			level = level,
+			message = msg,
+			source = "p5nvim",
+			timestamp = os.date("!%Y-%m-%dT%H:%M:%SZ"),
+		})
+		vim.fn.jobstart({
+			"curl",
+			"-s",
+			"-X",
+			"POST",
+			"http://localhost:" .. port .. "/api/console/log",
+			"-H",
+			"Content-Type: application/json",
+			"-d",
+			body,
+		}, { detach = true })
 		return
 	end
-	notify(msg, level or "info")
+	notify(msg, level)
 end
 
 local user_stopped = false
@@ -118,9 +139,16 @@ local function version_gte(a, b)
 end
 
 S.check_update = function(opts, cb)
-	if type(opts) == "function" then cb = opts; opts = {} end
+	if type(opts) == "function" then
+		cb = opts
+		opts = {}
+	end
 	opts = opts or {}
-	local done = function(ok) if cb then cb(ok) end end
+	local done = function(ok)
+		if cb then
+			cb(ok)
+		end
+	end
 	local bin = server_bin()
 	local function fetch_latest(next_cb)
 		local cmd
@@ -144,14 +172,20 @@ S.check_update = function(opts, cb)
 				end
 			end,
 			on_exit = function(_, code)
-				if code ~= 0 then next_cb(nil) end
+				if code ~= 0 then
+					next_cb(nil)
+				end
 			end,
 		})
 	end
 
 	local function maybe_update(latest)
 		if not latest or latest == "" then
-			if not bin then install_binary(done) else done(true) end
+			if not bin then
+				install_binary(done)
+			else
+				done(true)
+			end
 			return
 		end
 		if not bin then
@@ -162,7 +196,10 @@ S.check_update = function(opts, cb)
 			stdout_buffered = true,
 			on_stdout = function(_, data)
 				local local_v = table.concat(data or {}, "\n"):gsub("%s+", ""):gsub("^v", "")
-				if local_v == "" then done(true) return end
+				if local_v == "" then
+					done(true)
+					return
+				end
 				vim.schedule(function()
 					if not version_gte(local_v, latest) then
 						slog("p5d update available: " .. local_v .. " -> " .. latest, "info")
@@ -173,7 +210,9 @@ S.check_update = function(opts, cb)
 				end)
 			end,
 			on_exit = function(_, code)
-				if code ~= 0 then done(true) end
+				if code ~= 0 then
+					done(true)
+				end
 			end,
 		})
 	end
@@ -271,8 +310,34 @@ S.start = function(port)
 	S.server_job = vim.fn.jobstart(cmd, {
 		detach = true,
 		cwd = buffer_dir,
-		on_stdout = function(_, _) end,
-		on_stderr = function(_, _) end,
+		on_stdout = function(_, data)
+			if not data then
+				return
+			end
+			for _, line in ipairs(data) do
+				if line and line ~= "" then
+					vim.schedule(function()
+						pcall(function()
+							require("p5.cdp").push_console("info", line, "p5d")
+						end)
+					end)
+				end
+			end
+		end,
+		on_stderr = function(_, data)
+			if not data then
+				return
+			end
+			for _, line in ipairs(data) do
+				if line and line ~= "" then
+					vim.schedule(function()
+						pcall(function()
+							require("p5.cdp").push_console("error", line, "p5d")
+						end)
+					end)
+				end
+			end
+		end,
 		on_exit = function(_, exit_code, event)
 			pcall(cdp.close)
 			vim.api.nvim_exec_autocmds("User", { pattern = "P5ServerStopped" })
