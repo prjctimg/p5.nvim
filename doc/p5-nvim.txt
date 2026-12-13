@@ -62,7 +62,7 @@ QUICK START                                      *p5-nvim-quick-start*
 <
 2. Create a new sketchspace: >
 
-   :P5 create my-sketch
+   :P5 new my-sketch
 
 <
 3. Start the live server: >
@@ -83,16 +83,16 @@ COMMANDS                                            *p5-nvim-commands*
    Open the interactive menu. This is the default when running `:P5`
    without arguments.
 
-:P5 create [name]
+:P5 new [name]
    Create a new sketchspace. If [name] is omitted, prompts for one. >
-   :P5 create my-sketch
-   :P5 create
+   :P5 new my-sketch
+   :P5 new
 
-:P5 setup
+:P5 init
    Set up assets in the current sketchspace. Downloads gist files (if
    configured), creates a default sketch.js if missing, copies p5.js
    assets, generates libs.js, and installs configured libraries. >
-   :P5 setup
+   :P5 init
 
 :P5 add [library...]
    Install p5.js contributor libraries. Without arguments, shows a picker

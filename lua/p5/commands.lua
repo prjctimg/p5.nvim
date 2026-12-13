@@ -14,7 +14,7 @@ Cm.setup = function(opts)
 
 	local handlers = {}
 
-	handlers.create = function(args)
+	handlers.new = function(args)
 		local name = args[1]
 		if not name then
 			vim.ui.input({
@@ -31,8 +31,8 @@ Cm.setup = function(opts)
 		end
 	end
 
-	handlers.setup = function()
-		if not require_sketchspace("Setup") then
+	handlers.init = function()
+		if not require_sketchspace("Init") then
 			return
 		end
 
@@ -262,9 +262,9 @@ Cm.setup = function(opts)
 	handlers.menu = function()
 		local server_status = server.server_job and "Stop server" or "Start server"
 		local menu_options = {
-			"Create new sketchspace",
+			"New sketchspace",
 			"Open recent sketchspace",
-			"Setup sketchspace",
+			"Init sketchspace",
 			"Install library",
 			"Uninstall library",
 			server_status,
@@ -274,14 +274,14 @@ Cm.setup = function(opts)
 			"Download sketchbook",
 		}
 		local menu_dispatch = {
-			["Create new sketchspace"] = function()
-				handlers.create({})
+			["New sketchspace"] = function()
+				handlers.new({})
 			end,
 			["Open recent sketchspace"] = function()
 				handlers.ls()
 			end,
-			["Setup sketchspace"] = function()
-				handlers.setup()
+			["Init sketchspace"] = function()
+				handlers.init()
 			end,
 			["Install library"] = function()
 				handlers.add({})

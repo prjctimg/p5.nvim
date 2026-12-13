@@ -105,9 +105,9 @@ A directory that has a `p5.json` file is called a `sketchspace`. The file looks 
 ## Quick Start 🚀
 
 ```vim
-:P5 create my-sketch
-:P5 srv
-:P5 dbg
+P5 new my-sketch
+P5 server
+P5 cdp
 ```
 
 ---
@@ -128,7 +128,7 @@ running vs "Start server" when it's not).
 
 ---
 
-### :P5 create [name]
+### :P5 new [name]
 
 Create a new sketchspace. Scaffold + `sketch.js` open immediately; p5.js downloads in
 the background from cache/CDN. You are prompted for **global** vs **instance** mode
@@ -136,8 +136,8 @@ unless `sketch.mode` is set in setup. If a newer p5.js exists online, you are pr
 to upgrade (create/setup only). Offline uses the versioned cache when available.
 
 ```vim
-:P5 create my-sketch
-:P5 create
+:P5 new my-sketch
+:P5 new
 ```
 
 Type definitions ship with the plugin (`assets/types/`, produced by
@@ -147,14 +147,14 @@ for full TypeScript support. Refresh types by updating the plugin.
 
 ---
 
-### :P5 setup
+### :P5 init
 
 Setup assets in current sketchspace.
 
 Downloads files from gist (if configured), creates default sketch.js if missing, copies assets, generates libs.js, and installs configured libraries.
 
 ```vim
-:P5 setup
+:P5 init
 ```
 
 ---
@@ -462,7 +462,7 @@ require("p5").setup({
     }
   },
 
-  -- Default sketch template mode: nil = prompt on :P5 create
+  -- Default sketch template mode: nil = prompt on :P5 new
   sketch = {
     mode = nil,                    -- "global" | "instance" | nil
   },
@@ -550,8 +550,8 @@ Example keybindings using `<leader>p` prefix:
 vim.keymap.set("n", "<leader>p5", ":P5<CR>", { desc = "Open p5.nvim picker" })
 
 -- Project
-vim.keymap.set("n", "<leader>pc", ":P5 create ", { desc = "Create project" })
-vim.keymap.set("n", "<leader>ps", ":P5 setup<CR>", { desc = "Setup project" })
+vim.keymap.set("n", "<leader>pc", ":P5 new ", { desc = "New project" })
+vim.keymap.set("n", "<leader>ps", ":P5 init<CR>", { desc = "Init project" })
 
 -- Server
 vim.keymap.set("n", "<leader>pss", ":P5 srv<CR>", { desc = "Toggle server" })
@@ -669,7 +669,7 @@ Library installation fails or downloads timeout.
 3. Run setup first to initialize:
 
    ```vim
-   :P5 setup
+   :P5 init
    ```
 
 ---

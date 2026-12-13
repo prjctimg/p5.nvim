@@ -32,7 +32,7 @@ I.config = {
 	sketchbook = {
 		user = "",
 	},
-	-- nil mode => prompt on :P5 create; set "global" | "instance" to skip
+	-- nil mode => prompt on :P5 new; set "global" | "instance" to skip
 	sketch = {
 		mode = nil,
 	},
