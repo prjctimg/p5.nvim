@@ -44,9 +44,8 @@ Cm.setup = function(opts)
 				if config and config.gist then
 					local gist_info = gist.current()
 					if gist_info and gist_info.id then
-						gist.fetch(gist_info.id, cwd, function(ok, err)
+						gist.fetch(gist_info.id, cwd, function(ok)
 							if not ok then
-								core.notify("Gist download failed: " .. err .. ". Removing invalid gist URL.", "warn")
 								config.gist = nil
 								core.write_workspace_config(config)
 							end
@@ -64,13 +63,11 @@ Cm.setup = function(opts)
 						or (Cm._config and Cm._config.sketch and Cm._config.sketch.mode)
 						or "instance"
 					vim.fn.writefile(vim.split(project.sketch_template(mode), "\n"), sketch_file)
-					core.notify("Created default sketch.js (" .. mode .. ")", "info")
 				end
 				next_step()
 			end,
 			function(next_step)
 				project.ensure_assets(cwd, function()
-					core.notify("Assets ready", "info")
 					pcall(libraries.generate_libs_js, cwd)
 					local updated_config = core.read_workspace_config()
 					if updated_config and updated_config.libs then
@@ -79,7 +76,6 @@ Cm.setup = function(opts)
 							libraries.install_libs(lib_names)
 						end
 					end
-					core.notify("Sketchspace setup complete", "ok")
 					next_step()
 				end)
 			end,
@@ -88,8 +84,8 @@ Cm.setup = function(opts)
 		core.step_runner(steps)
 	end
 
-	handlers.install = function(args)
-		if not require_sketchspace("Install") then
+	handlers.add = function(args)
+		if not require_sketchspace("Add") then
 			return
 		end
 
@@ -97,7 +93,6 @@ Cm.setup = function(opts)
 		if not lib_names then
 			local libs = libraries.get_available_libs()
 			if not libs or #libs == 0 then
-				core.notify("No libraries available", "warn")
 				return
 			end
 			local items = {}
@@ -123,8 +118,8 @@ Cm.setup = function(opts)
 		end
 	end
 
-	handlers.uninstall = function(args)
-		if not require_sketchspace("Uninstall") then
+	handlers.rm = function(args)
+		if not require_sketchspace("Remove") then
 			return
 		end
 
@@ -132,7 +127,6 @@ Cm.setup = function(opts)
 		if not lib_names then
 			local installed = libraries.get_installed_libs()
 			if #installed == 0 then
-				core.notify("No contrib libraries installed", "warn")
 				return
 			end
 			local items = {}
@@ -151,7 +145,7 @@ Cm.setup = function(opts)
 		end
 	end
 
-	handlers.server = function(args)
+	handlers.srv = function(args)
 		if server.server_job then
 			server.stop_server()
 		else
@@ -165,7 +159,6 @@ Cm.setup = function(opts)
 	end
 
 	handlers.sync = function(_)
-		core.notify("P5 sync is deprecated. Use 'P5 gist sync' to sync gists or 'P5 update' to update libraries.", "error")
 	end
 
 	handlers.gist = function(args)
@@ -209,7 +202,6 @@ Cm.setup = function(opts)
 						gist.clone(username, vim.fn.getcwd() .. "/skchbk", "all")
 					end
 				else
-					core.notify("Set sketchbook.user in p5 config or provide a username", "warn")
 				end
 			end)
 			return
@@ -224,7 +216,7 @@ Cm.setup = function(opts)
 		end
 	end
 
-	handlers.cdp = function(args)
+	handlers.dbg = function(args)
 		local sub = args[1]
 		if not sub then
 			cdp.toggle()
@@ -286,22 +278,22 @@ Cm.setup = function(opts)
 				handlers.create({})
 			end,
 			["Open recent sketchspace"] = function()
-				handlers.list()
+				handlers.ls()
 			end,
 			["Setup sketchspace"] = function()
 				handlers.setup()
 			end,
 			["Install library"] = function()
-				handlers.install({})
+				handlers.add({})
 			end,
 			["Uninstall library"] = function()
-				handlers.uninstall({})
+				handlers.rm({})
 			end,
 			["Start server"] = function()
-				handlers.server({})
+				handlers.srv({})
 			end,
 			["Stop server"] = function()
-				handlers.server({})
+				handlers.srv({})
 			end,
 			["Open docs"] = function()
 				handlers.docs()
@@ -323,10 +315,9 @@ Cm.setup = function(opts)
 		end)
 	end
 
-	handlers.list = function()
+	handlers.ls = function()
 		local recent = core.purge_ss()
 		if #recent == 0 then
-			core.notify("No recent sketchspaces found", "warn")
 			return
 		end
 		vim.ui.select(recent, { prompt = "Select a sketchspace:" }, function(selected)
@@ -353,12 +344,12 @@ Cm.setup = function(opts)
 		end
 
 		local subcmd = args[subcmd_pos]
-		if subcmd == "install" or subcmd == "uninstall" then
+		if subcmd == "add" or subcmd == "rm" then
 			local libs = libraries.get_available_libs()
 			return vim.tbl_map(function(l)
 				return l.name
 			end, libs or {})
-		elseif subcmd == "server" then
+		elseif subcmd == "srv" then
 			return { "8000", "8001", "8002", "8003" }
 		elseif subcmd == "gist" then
 			return { "sync", "edit" }
@@ -369,7 +360,7 @@ Cm.setup = function(opts)
 			end, libs or {})
 		elseif subcmd == "skchbk" then
 			return { "list" }
-		elseif subcmd == "cdp" then
+		elseif subcmd == "dbg" then
 			local sub = args[subcmd_pos + 1]
 			if not sub then
 				return {
@@ -411,7 +402,6 @@ Cm.setup = function(opts)
 		if handler then
 			handler(args)
 		else
-			core.notify("Unknown P5 command: " .. subcmd .. ". Run :P5 for interactive picker", "warn")
 		end
 	end, {
 		nargs = "*",

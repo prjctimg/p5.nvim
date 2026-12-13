@@ -3,7 +3,6 @@ local S = {}
 local core = require("p5.core")
 local cdp = require("p5.cdp")
 local project = require("p5.project")
-local notify = core.notify
 
 local function slog(msg, level)
 	local port = S.port
@@ -12,28 +11,27 @@ local function slog(msg, level)
 		local cdpmod = require("p5.cdp")
 		cdpmod.push_console(level, msg, "p5nvim")
 	end)
-	if port and S.server_job then
-		local body = vim.json.encode({
-			type = "console",
-			level = level,
-			message = msg,
-			source = "p5nvim",
-			timestamp = os.date("!%Y-%m-%dT%H:%M:%SZ"),
-		})
-		vim.fn.jobstart({
-			"curl",
-			"-s",
-			"-X",
-			"POST",
-			"http://localhost:" .. port .. "/api/console/log",
-			"-H",
-			"Content-Type: application/json",
-			"-d",
-			body,
-		}, { detach = true })
+	if not (port and S.server_job) then
 		return
 	end
-	notify(msg, level)
+	local body = vim.json.encode({
+		type = "console",
+		level = level,
+		message = msg,
+		source = "p5nvim",
+		timestamp = os.date("!%Y-%m-%dT%H:%M:%SZ"),
+	})
+	vim.fn.jobstart({
+		"curl",
+		"-s",
+		"-X",
+		"POST",
+		"http://localhost:" .. port .. "/api/console/log",
+		"-H",
+		"Content-Type: application/json",
+		"-d",
+		body,
+	}, { detach = true })
 end
 
 local user_stopped = false
@@ -244,7 +242,6 @@ S.start = function(port)
 				elseif choice == "Open recent sketchspace" then
 					local recent = core.read_ss()
 					if #recent == 0 then
-						notify("No recent sketchspaces found", "warn")
 						return
 					end
 					vim.ui.select(recent, { prompt = "Select a sketchspace:" }, function(selected)
@@ -339,7 +336,7 @@ S.start = function(port)
 			end
 		end,
 		on_exit = function(_, exit_code, event)
-			pcall(cdp.close)
+			pcall(cdp.close, { shutdown = true })
 			vim.api.nvim_exec_autocmds("User", { pattern = "P5ServerStopped" })
 			S.server_job = nil
 
@@ -385,7 +382,6 @@ S.start = function(port)
 						detach = true,
 						on_exit = function(_, exit_code)
 							if exit_code ~= 0 then
-								notify("Failed to launch Chrome. Open manually: " .. url, "warn")
 							end
 						end,
 					})
@@ -407,7 +403,6 @@ S.start = function(port)
 					detach = true,
 					on_exit = function(_, exit_code)
 						if exit_code ~= 0 then
-							notify("Please open manually: " .. url, "info")
 						end
 					end,
 				})
@@ -418,7 +413,6 @@ S.start = function(port)
 				if not can_split then
 					local fallback = S.config.browser_fallback or "gui"
 					if fallback == "log" then
-						notify("Open in browser: " .. url, "info")
 					else
 						open_gui()
 					end
@@ -432,7 +426,6 @@ S.start = function(port)
 						if exit_code ~= 0 then
 							local fallback = S.config.browser_fallback or "gui"
 							if fallback == "log" then
-								notify("Open in browser: " .. url, "info")
 							else
 								open_gui()
 							end
@@ -468,7 +461,7 @@ S.stop_server = function()
 	vim.fn.jobstop(S.server_job)
 	S.server_job = nil
 
-	cdp.close()
+	cdp.close({ shutdown = true })
 
 	slog("Server stopped", "info")
 end

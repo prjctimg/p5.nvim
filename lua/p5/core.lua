@@ -267,7 +267,6 @@ C.fetch = function(url, dest, callback, options)
 		elseif C.is_cmd("wget") then
 			cmd = { "wget", "-q", "-T", timeout, "-O", dest, url }
 		else
-			C.notify("Neither curl nor wget found. Cannot download: " .. url, "warn")
 			if callback then
 				callback(false)
 			end
@@ -301,7 +300,6 @@ C.fetch = function(url, dest, callback, options)
 				end
 				return true
 			else
-				C.notify("Cache copy failed: " .. tostring(err), "warn")
 			end
 		end
 	end

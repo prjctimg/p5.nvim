@@ -165,7 +165,7 @@ I.setup = function(opts)
 			group = augroups.server_on_enter,
 			pattern = "sketch.js",
 			callback = function()
-				vim.cmd("P5 server")
+				vim.cmd("P5 srv")
 			end,
 		})
 	end
@@ -174,7 +174,7 @@ I.setup = function(opts)
 			group = augroups.cdp_on_server_start,
 			pattern = "P5ServerStarted",
 			callback = function()
-				vim.cmd("P5 cdp")
+				vim.cmd("P5 dbg")
 			end,
 		})
 	end
@@ -209,7 +209,7 @@ I.setup = function(opts)
 			pattern = "P5ServerStopped",
 			callback = function()
 				if cdp.config.enabled then
-					pcall(cdp.close)
+					pcall(cdp.close, { shutdown = true })
 				end
 			end,
 		})
@@ -228,14 +228,22 @@ I.setup = function(opts)
 	end
 
 	commands.setup({
-		require_sketchspace = function(action)
-			if not project.is_p5_project() then
-				core.notify(action .. " requires a sketchspace (p5.json)", "warn")
-				return false
-			end
-			return true
+		require_sketchspace = function()
+			return project.is_p5_project()
 		end,
 		config = I.config,
+	})
+
+	local cleanup_group = vim.api.nvim_create_augroup("P5Cleanup", { clear = true })
+	vim.api.nvim_create_autocmd("VimLeavePre", {
+		group = cleanup_group,
+		callback = function()
+			if server.server_job then
+				pcall(vim.fn.jobstop, server.server_job)
+				server.server_job = nil
+			end
+			pcall(cdp.close, { shutdown = true })
+		end,
 	})
 
 	vim.defer_fn(function()

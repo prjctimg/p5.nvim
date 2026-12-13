@@ -1,7 +1,6 @@
 local P = {}
 local core = require("p5.core")
 local libraries = require("p5.libraries")
-local notify = core.notify
 
 P.config = P.config or {}
 
@@ -209,13 +208,10 @@ end
 P.hydrate_assets = function(project_path, version, callback)
 	local dest = project_path .. "/assets/libs/p5.js"
 	core.mkdir(project_path .. "/assets/libs")
-	core.ensure_cached_p5(version, dest, function(ok, from_cache)
+	core.ensure_cached_p5(version, dest, function(ok)
 		P.copy_favicon(project_path)
 		P.copy_types(project_path)
-		if ok then
-			notify(from_cache and ("p5.js " .. version .. " ready (cache)") or ("p5.js " .. version .. " downloaded"), "ok")
-		else
-			notify("Could not obtain p5.js " .. version .. " (offline or download failed)", "warn")
+		if not ok then
 		end
 		if callback then
 			callback(ok)
@@ -252,7 +248,6 @@ P.scaffold = function(path, opts)
 end
 
 local function open_project(path, name)
-	notify("Sketchspace created: " .. name, "ok")
 	vim.api.nvim_set_current_dir(path)
 	core.add_ss(path)
 	vim.cmd({ cmd = "edit", args = { path .. "/sketch.js" } })
@@ -278,7 +273,6 @@ P.create_project = function(name, opts)
 	name = name or "p5-sketch"
 
 	if vim.fn.isdirectory(name) ~= 0 then
-		notify("Directory '" .. name .. "' already exists", "info")
 		return false
 	end
 
@@ -287,7 +281,6 @@ P.create_project = function(name, opts)
 	local search_dir = vim.fn.fnamemodify(path, ":h")
 	while search_dir and #search_dir > 1 do
 		if core.is_file(search_dir .. "/p5.json") then
-			notify("Cannot create project inside existing sketchspace at " .. search_dir, "error")
 			return false
 		end
 		local parent = vim.fn.fnamemodify(search_dir, ":h")

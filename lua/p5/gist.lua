@@ -4,17 +4,16 @@ local core = require("p5.core")
 local notify = core.notify
 
 if not core.is_cmd("gh") then
-	notify("GitHub CLI (gh) not found", "warn")
 	G.includes = function() return {} end
-	G.create = function() notify("GitHub CLI (gh) required", "warn") end
+	G.create = function() end
 	G.current = function() return nil end
-	G.sync = function() notify("GitHub CLI (gh) required", "warn") end
-	G.clone = function() notify("GitHub CLI (gh) required", "warn") end
+	G.sync = function() end
+	G.clone = function() end
 	G.get_comment = function(_, cb) if cb then cb(nil) end end
 	G.create_comment = function(_, _, cb) if cb then cb(false) end end
 	G.update_comment = function(_, _, _, cb) if cb then cb(false) end end
-	G.edit = function() notify("GitHub CLI (gh) required", "warn") end
-	G.skchbk_list = function() notify("GitHub CLI (gh) required", "warn") end
+	G.edit = function() end
+	G.skchbk_list = function() end
 	G.fetch = function(_, _, cb) if cb then cb(false, "GitHub CLI (gh) not found") end end
 	return G
 end
@@ -24,7 +23,6 @@ end
 		local filtered = {}
 		for _, file in ipairs(includes) do
 			if type(file) ~= "string" then
-				notify("Skipping non-string include: " .. tostring(file), "warn")
 			else
 				local is_unsafe = false
 
@@ -36,11 +34,8 @@ end
 					end
 				end
 				if is_unsafe then
-					notify("We skipped a sketchy looking path. Check your p5.json 🕵️ ")
 				elseif file:match("^assets/") or file:match("^assets$") then
-					notify("assets/ directory excluded from gist (not needed for sketchspace)", "info")
 				elseif file:match("^skchbk/") then
-					notify("skchbk/ directory excluded from gist", "info")
 				else
 					table.insert(filtered, file)
 				end
@@ -55,10 +50,6 @@ end
 	G.create = function(description)
 		local project_dir, config = core.find_project_root()
 		if not config then
-			notify(
-				"We're not in a sketchspace (a directory with a p5.json file)\nRun `:P5 list` to see recent sketchspaces",
-				"info"
-			)
 			return
 		end
 		local files = G.includes(config)
@@ -70,12 +61,6 @@ end
 		end
 
 		if #missing > 0 then
-			core.notify(
-				"It looks like these files are missing: "
-					.. table.concat(missing, ", ")
-					.. "\nCheck your sketchspace to ensure they exist.",
-				"info"
-			)
 			return
 		end
 
@@ -106,7 +91,6 @@ end
 							pending = pending - 1
 							if out.code ~= 0 and not had_error then
 								had_error = true
-								core.notify("Failed to copy file: " .. file_name, "warn")
 								core.rmtree(dir)
 							elseif out.code == 0 then
 								table.insert(gist_files, target_path)
@@ -163,8 +147,8 @@ end
 				end,
 			}
 			core.step_runner(steps, function()
-								core.notify("Gist created successfully", "ok")
-							end)
+				core.notify("Gist created", "ok")
+			end)
 		end
 
 		if description ~= "" then
@@ -178,7 +162,6 @@ end
 				if input and input ~= "" then
 					proceed(input, project_dir, config)
 				else
-					core.notify("Gist creation cancelled", "info")
 				end
 			end)
 		end
@@ -224,12 +207,10 @@ end
 	G.sync = function()
 		local gist_info = G.current()
 		if not gist_info or not gist_info.id then
-			notify("🤦 No gist associated with current sketchspace", "warn")
 			return
 		end
 		local project_dir, cfg = core.find_project_root()
 		if not cfg then
-			core.notify("Not in a sketchspace", "warn")
 			return
 		end
 
@@ -281,7 +262,6 @@ end
 				end
 
 				if #diffs == 0 then
-					notify("Gist is up to date", "ok")
 					return next_step()
 				end
 
@@ -303,7 +283,6 @@ end
 					prompt = label,
 				}, function(choice)
 					if not choice or choice == "Skip all" then
-						notify("Gist sync cancelled", "info")
 						return next_step()
 					end
 					use_remote = choice:match("remote") and true or false
@@ -373,7 +352,7 @@ end
 				if #sync_errors > 0 then
 					core.notify("Sync completed with errors: " .. table.concat(sync_errors, ", "), "warn")
 				else
-					core.notify("Gist synced successfully", "ok")
+					core.notify("Gist synced", "ok")
 				end
 				next_step()
 			end,
@@ -385,13 +364,11 @@ end
 	local list_user_gists = function(username, callback)
 		vim.system({ "gh", "api", "/users/" .. username .. "/gists", "--paginate" }, nil, function(out)
 			if out.code ~= 0 then
-				notify("Failed to list gists for user: " .. username, "warn")
 				callback(nil)
 				return
 			end
 			local ok, gists = pcall(vim.json.decode, out.stdout)
 			if not ok or type(gists) ~= "table" then
-				notify("Failed to parse gist list", "warn")
 				callback(nil)
 				return
 			end
@@ -452,7 +429,6 @@ end
 			if not gists then return end
 
 			if #gists == 0 then
-				notify("No gists found for user: " .. username, "info")
 				return
 			end
 
@@ -515,7 +491,6 @@ end
 						results.skipped = results.skipped + 1
 						pending = pending - 1
 						if pending == 0 then
-							notify("Cloned: " .. results.cloned .. " | Skipped: " .. results.skipped .. " | Errors: " .. results.errors, "info")
 						end
 					else
 						local owner = gist.owner and gist.owner.login or username
@@ -531,7 +506,6 @@ end
 								if results.cloned > 0 then table.insert(msg, "Cloned: " .. results.cloned) end
 								if results.skipped > 0 then table.insert(msg, "Skipped: " .. results.skipped) end
 								if results.errors > 0 then table.insert(msg, "Errors: " .. results.errors) end
-								if #msg > 0 then notify(table.concat(msg, " | "), "info") end
 							end
 						end)
 					end
@@ -560,11 +534,9 @@ end
 					local target = skchbk_dir .. "/" .. slug
 					clone_gist(map[sel], target, desc_map[sel], owner_map[sel], function(ok)
 						if ok then
-							notify("Cloned: " .. sel, "ok")
 							vim.api.nvim_set_current_dir(target)
 							if core.is_file(target .. "/sketch.js") then vim.cmd("edit sketch.js") end
 						else
-							notify("Failed to clone: " .. sel, "warn")
 						end
 					end)
 				end)
@@ -635,7 +607,6 @@ end
 	G.edit = function()
 		local gist_info = G.current()
 		if not gist_info or not gist_info.id then
-			notify("No gist associated with current sketchspace", "warn")
 			return
 		end
 
@@ -650,7 +621,6 @@ end
 					local current = out.code == 0 and vim.trim(out.stdout) or ""
 					vim.ui.input({ prompt = "New description: ", default = current or "" }, function(input)
 						if not input or input == "" then
-							notify("Edit cancelled", "info")
 							return
 						end
 						vim.system({ "gh", "api", "-X", "PATCH", "/gists/" .. gist_info.id, "-f", "description=" .. input }, nil, function(out2)
@@ -662,9 +632,7 @@ end
 									cfg.gist = g
 									core.write_workspace_config(cfg)
 								end
-								notify("Description updated", "ok")
 							else
-								notify("Failed to update description", "warn")
 							end
 						end)
 					end)
@@ -701,9 +669,9 @@ end
 									st.comment_id = res.id
 								end
 							end
-							notify("Sketch details " .. (st.comment_id and "revised" or "created"), "ok")
+							core.notify("Comment synced", "ok")
 						else
-							notify("Failed to update sketch details", "warn")
+							core.notify("Comment sync failed", "error")
 						end
 					end
 					if st.comment_id then
@@ -712,8 +680,9 @@ end
 						vim.ui.select({ "Yes", "No" }, {
 							prompt = "No comment exists yet. Publish buffer contents as the first comment?",
 						}, function(choice)
-							if choice == "Yes" then G.create_comment(gist_info.id, new_body, on_done)
-							else notify("Comment creation cancelled", "info") end
+							if choice == "Yes" then
+								G.create_comment(gist_info.id, new_body, on_done)
+							end
 						end)
 					end
 				end,
@@ -721,7 +690,6 @@ end
 
 				vim.api.nvim_win_set_buf(0, buf)
 	vim.api.nvim_set_option_value("modified", false, { buf = buf })
-	notify("Edit the comment and :w to save", "info")
 				end)
 			end)
 		end
@@ -829,7 +797,6 @@ end
 			end
 
 			if #msg > 0 then
-				notify(table.concat(msg, " | "), "info")
 			end
 
 			callback(true, nil)

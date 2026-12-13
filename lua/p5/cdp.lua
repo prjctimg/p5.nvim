@@ -1,6 +1,5 @@
 local C = {}
 local core = require("p5.core")
-local notify = core.notify
 
 local set_opt = vim.api.nvim_set_option_value
 local is_win = vim.api.nvim_win_is_valid
@@ -18,7 +17,6 @@ C.config = {
 
 local function check_curl()
 	if not core.is_cmd("curl") then
-		notify("CDP: curl not found in PATH. Install curl or use wget.", "warn")
 		return false
 	end
 	return true
@@ -104,7 +102,6 @@ local tabs = {
 local function launch_browser()
 	local chrome_cmd = core.find_chrome()
 	if not chrome_cmd then
-		notify("CDP: no Chrome/Chromium found in PATH", "warn")
 		return
 	end
 	local server = require("p5.server")
@@ -128,7 +125,6 @@ local function launch_browser()
 		table.insert(args, url)
 	end
 	C.state.browser_job = vim.fn.jobstart(args, { detach = true })
-	notify("CDP: launched " .. chrome_cmd .. " with remote debugging on port " .. C.config.remote_debugging_port, "info")
 end
 
 local function close_browser()
@@ -157,7 +153,6 @@ C.connect = function(attempt)
 	end
 	if not C.config.enabled then
 		C.config.enabled = true
-		notify("CDP auto-enabled", "info")
 		if not C.state.browser_launched then
 			C.state.browser_launched = true
 			vim.defer_fn(launch_browser, 300)
@@ -165,7 +160,6 @@ C.connect = function(attempt)
 	end
 	local server = require("p5.server")
 	if not (server.server_job and server.port) then
-		notify("CDP: start server first with :P5 server", "warn")
 		return
 	end
 	local port = server.port
@@ -184,7 +178,6 @@ C.connect = function(attempt)
 						C.state.connected = true
 						C.state.page_url = result.url or ""
 						C.state.port = port
-						notify("CDP connected to " .. (result.url or "browser"), "info")
 						vim.defer_fn(C._fetch_canvas_state, 300)
 						if C.state.buf and is_buf(C.state.buf) then
 							C.render_all()
@@ -192,15 +185,10 @@ C.connect = function(attempt)
 						return
 					elseif attempt < max_attempts then
 						local delay = math.min(500 * (2 ^ (attempt - 1)), 8000)
-						notify(
-							string.format("CDP: connection attempt %d/%d failed, retrying in %dms...", attempt, max_attempts, delay),
-							"info"
-						)
 						vim.defer_fn(function()
 							C.connect(attempt + 1)
 						end, delay)
 					else
-						notify("CDP: " .. (result.message or "connection failed") .. " (all attempts exhausted)", "warn")
 					end
 				elseif attempt < max_attempts then
 					local delay = math.min(500 * (2 ^ (attempt - 1)), 8000)
@@ -208,7 +196,6 @@ C.connect = function(attempt)
 						C.connect(attempt + 1)
 					end, delay)
 				else
-					notify("CDP: connection request failed (all attempts exhausted)", "warn")
 				end
 				if C.state.buf and is_buf(C.state.buf) then
 					C.render_all()
@@ -218,7 +205,8 @@ C.connect = function(attempt)
 	})
 end
 
-C.disconnect = function()
+C.disconnect = function(opts)
+	opts = opts or {}
 	local port = C.state.port
 	if not port then
 		return
@@ -237,7 +225,6 @@ C.disconnect = function()
 			vim.schedule(function()
 				C.state.connected = false
 				C.state.page_url = ""
-				notify("CDP disconnected", "info")
 				if C.state.buf and is_buf(C.state.buf) then
 					C.render_all()
 				end
@@ -248,7 +235,6 @@ end
 
 C.status = function()
 	if not C.state.port then
-		notify("CDP: not connected", "warn")
 		return
 	end
 	if not check_curl() then
@@ -266,12 +252,9 @@ C.status = function()
 			vim.schedule(function()
 				if ok and type(result) == "table" then
 					if result.connected then
-						notify("CDP connected to " .. (result.url or "browser"), "info")
 					else
-						notify("CDP not connected", "warn")
 					end
 				else
-					notify("CDP status unavailable", "warn")
 				end
 			end)
 		end,
@@ -288,7 +271,6 @@ C.eval = function(expr)
 		return
 	end
 	if not C.state.port then
-		notify("CDP: not connected", "warn")
 		return
 	end
 	if not check_curl() then
@@ -354,7 +336,6 @@ C.set_breakpoint = function(location)
 	end
 	local port = C.state.port
 	if not port then
-		notify("CDP: not connected", "warn")
 		return
 	end
 	if not check_curl() then
@@ -377,12 +358,10 @@ C.set_breakpoint = function(location)
 						bps[#bps + 1] = bp
 						C.tab_data.debugger.breakpoints = bps
 					end
-					notify("Breakpoint set at " .. (bp.location or location), "info")
 					if C.state.buf and is_buf(C.state.buf) then
 						C.render_all()
 					end
 				else
-					notify("Failed to set breakpoint: " .. (text or "unknown"), "warn")
 				end
 			end)
 		end,
@@ -464,15 +443,11 @@ C.screenshot = function(path)
 						if f then
 							f:write(raw)
 							f:close()
-							notify("Screenshot saved to " .. path, "info")
 						else
-							notify("CDP: cannot write " .. path, "warn")
 						end
 					else
-						notify("CDP: screenshot decode failed", "warn")
 					end
 				else
-					notify("CDP: screenshot failed", "warn")
 				end
 			end)
 		end,
@@ -594,7 +569,6 @@ end
 C.remove_watch = function()
 	local watches = C.tab_data.debugger.watches or {}
 	if #watches == 0 then
-		notify("CDP: no watches", "info")
 		return
 	end
 	local items = {}
@@ -672,7 +646,6 @@ end
 C.toggle_watch_expand = function()
 	local watches = C.tab_data.debugger.watches or {}
 	if #watches == 0 then
-		notify("CDP: no watches to expand", "info")
 		return
 	end
 	local items = {}
@@ -685,7 +658,6 @@ C.toggle_watch_expand = function()
 			if watches[idx].objectId then
 				C._expand_watch(idx)
 			else
-				notify("CDP: value is not expandable", "info")
 			end
 		end
 	end)
@@ -750,13 +722,11 @@ end
 C.remove_breakpoint = function(id)
 	local port = C.state.port
 	if not port then
-		notify("CDP: not connected", "warn")
 		return
 	end
 	if not id then
 		local bps = C.tab_data.debugger.breakpoints or {}
 		if #bps == 0 then
-			notify("CDP: no breakpoints", "info")
 			return
 		end
 		local items = {}
@@ -785,7 +755,6 @@ C.remove_breakpoint = function(id)
 					end
 				end
 				C.tab_data.debugger.breakpoints = bps
-				notify("Breakpoint removed", "info")
 				if C.state.buf and is_buf(C.state.buf) then
 					C.render_all()
 				end
@@ -849,7 +818,6 @@ end
 C.open = function()
 	local server = require("p5.server")
 	if not (server.server_job and server.port) then
-		notify("CDP: start server first with :P5 server", "info")
 		return
 	end
 	if C.state.win and is_win(C.state.win) then
@@ -861,7 +829,6 @@ C.open = function()
 	local has_chrome = core.find_chrome() ~= nil
 	if has_chrome and not C.config.enabled then
 		C.config.enabled = true
-		notify("CDP auto-enabled", "info")
 	end
 	if has_chrome and not C.state.browser_launched then
 		C.state.browser_launched = true
@@ -912,24 +879,34 @@ C.open = function()
 	})
 end
 
-C.close = function()
-	if C.state.mode == "panel" then
-		C.disconnect()
-	end
-	if C.state.job_id then
-		vim.fn.jobstop(C.state.job_id)
-		C.state.job_id = nil
-	end
+C.close = function(opts)
+	opts = opts or {}
+	local shutdown = opts.shutdown == true
+
+	-- Always close the panel window; panel close should not emit notifications.
 	if C.state.win and is_win(C.state.win) then
 		pcall(vim.api.nvim_win_close, C.state.win, true)
 	end
 	C.state.win = nil
 	C.state.buf = nil
-	C.state.connected = false
-	C.state.page_url = ""
 	C.state.mode = nil
 	C.state.search = ""
 	C.state.info_cursor = 1
+
+	if not shutdown then
+		-- Keep CDP session/SSE/browser alive so toggling the panel doesn't restart anything.
+		return
+	end
+
+	if C.state.port then
+		C.disconnect({ silent = true })
+	end
+	if C.state.job_id then
+		vim.fn.jobstop(C.state.job_id)
+		C.state.job_id = nil
+	end
+	C.state.connected = false
+	C.state.page_url = ""
 	C.state.browser_launched = false
 	C.state.sse_buffer = ""
 	close_browser()
@@ -1207,7 +1184,6 @@ C._sse_reconnect = function()
 	local s = C.state.sse
 	s.attempts = s.attempts + 1
 	if s.attempts > s.max_attempts then
-		notify("CDP stream reconnection failed: max attempts reached", "warn")
 		return false
 	end
 	local delay = s.delay * (2 ^ (s.attempts - 1))
@@ -1316,7 +1292,6 @@ C._on_event = function(data)
 		C.state.page_url = data.url or ""
 		if was_connected and not C.state.connected and C.state.buf and is_buf(C.state.buf) then
 			if C.state.mode == "panel" then
-				notify("CDP disconnected, reconnecting...", "info")
 				vim.defer_fn(function()
 					if C.state.buf and is_buf(C.state.buf) then
 						C.connect()
@@ -1683,7 +1658,7 @@ C._render_eval = function()
 	local data = C.tab_data.eval
 	local lines = {}
 	table.insert(lines, " Evaluate JavaScript expressions")
-	table.insert(lines, " Press <CR> or type :P5 cdp eval <expr>")
+	table.insert(lines, " Press <CR> or type :P5 dbg eval <expr>")
 	table.insert(lines, " " .. string.rep("─", 30))
 	if #data > 0 then
 		for _, entry in ipairs(data) do

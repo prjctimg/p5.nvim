@@ -67,7 +67,7 @@ QUICK START                                      *p5-nvim-quick-start*
 <
 3. Start the live server: >
 
-   :P5 server
+   :P5 srv
 
 <
 4. Open http://localhost:8000 in your browser to see your sketch
@@ -94,21 +94,21 @@ COMMANDS                                            *p5-nvim-commands*
    assets, generates libs.js, and installs configured libraries. >
    :P5 setup
 
-:P5 install [library...]
+:P5 add [library...]
    Install p5.js contributor libraries. Without arguments, shows a picker
    to select libraries. With arguments, installs specified libraries. >
-   :P5 install ml5
-   :P5 install ml5 p5play
+   :P5 add ml5
+   :P5 add ml5 p5play
 
-:P5 uninstall [library...]
+:P5 rm [library...]
    Uninstall libraries. Without arguments, shows picker with installed
    libraries. With arguments, removes specified libraries. >
-   :P5 uninstall ml5
+   :P5 rm ml5
 
-:P5 server [port]
+:P5 srv [port]
    Start or stop the development server (toggle). Default port is 8000. >
-   :P5 server
-   :P5 server 8080
+   :P5 srv
+   :P5 srv 8080
 
 :P5 docs
    Open the p5.nvim help file.
@@ -129,13 +129,13 @@ COMMANDS                                            *p5-nvim-commands*
    :P5 skchbk
    :P5 skchbk list
 
-:P5 list
+:P5 ls
    Open a picker of recently used sketchspaces.
 
 ==============================================================================
 LIBRARY MANAGEMENT                          *p5-nvim-library-management*
 
-p5.nvim includes 50+ contributor libraries for p5.js. Run `:P5 install`
+p5.nvim includes 50+ contributor libraries for p5.js. Run `:P5 add`
 to see all available libraries in a searchable picker.
 
 Common libraries:
@@ -255,8 +255,8 @@ KEYMAPPING                                          *p5-nvim-keymapping*
 No keymaps are set by default. You can create your own: >
 
    vim.keymap.set("n", "<leader>p5", ":P5<CR>", { desc = "Open p5.nvim picker" })
-   vim.keymap.set("n", "<leader>ps", ":P5 server<CR>", { desc = "Toggle server" })
-   vim.keymap.set("n", "<leader>pc", ":P5 cdp<CR>", { desc = "Toggle CDP panel" })
+   vim.keymap.set("n", "<leader>ps", ":P5 srv<CR>", { desc = "Toggle server" })
+   vim.keymap.set("n", "<leader>pc", ":P5 dbg<CR>", { desc = "Toggle CDP panel" })
    vim.keymap.set("n", "<leader>pg", ":P5 gist sync<CR>", { desc = "Sync gist" })
 
 ==============================================================================
@@ -268,11 +268,11 @@ A: Install the dev server daemon (`p5d`) and ensure it is discoverable:
    prebuilt binary from GitHub Releases when available, otherwise builds
    locally with Cargo). This installs `p5d` to `~/.local/bin` and the plugin
    root. Make sure `~/.local/bin` is in your PATH. Try a different port with
-   `:P5 server 8080` and run `:P5Health` to check the server binary/tools.
+   `:P5 srv 8080` and run `:P5Health` to check the server binary/tools.
 
 Q: CDP panel or terminal console shows no logs
 A: Ensure the browser page is loaded and you've called console.log()
-   in your sketch. The server must be running. Use :P5 cdp to open.
+   in your sketch. The server must be running. Use :P5 dbg to open.
 
 Q: CDP connects to the wrong page or the debugging port is not exposed
 A: Chrome ignores --remote-debugging-port when an existing instance is

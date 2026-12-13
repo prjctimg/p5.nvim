@@ -7,6 +7,8 @@
 
 > Better editor support for p5.js sketchspaces in Neovim.
 
+`p5.nvim` is essentially a Neovim wrapper over [`p5d`](https://github.com/prjctimg/p5d), the standalone p5.js dev daemon that provides the live server, live reload, and CDP bridge used by this plugin.
+
 [![Release](https://img.shields.io/github/v/release/prjctimg/p5.nvim)](https://github.com/prjctimg/p5.nvim/releases/latest)
 [![Tests](https://github.com/prjctimg/p5.nvim/actions/workflows/release.yml/badge.svg)](https://github.com/prjctimg/p5.nvim/actions/workflows/release.yml)
 ---
@@ -104,8 +106,8 @@ A directory that has a `p5.json` file is called a `sketchspace`. The file looks 
 
 ```vim
 :P5 create my-sketch
-:P5 server
-:P5 cdp
+:P5 srv
+:P5 dbg
 ```
 
 ---
@@ -157,41 +159,41 @@ Downloads files from gist (if configured), creates default sketch.js if missing,
 
 ---
 
-### :P5 install [libs...]
+### :P5 add [libs...]
 
 Install contributor libraries. Use picker or specify directly.
 
 ```vim
-:P5 install ml5
-:P5 install ml5 rita p5play
-:P5 install
+:P5 add ml5
+:P5 add ml5 rita p5play
+:P5 add
 ```
 
-### :P5 uninstall [libs...]
+### :P5 rm [libs...]
 
 Remove installed libraries.
 
 ```vim
-:P5 uninstall ml5
-:P5 uninstall
+:P5 rm ml5
+:P5 rm
 ```
 
 ---
 
-### :P5 server [port]
+### :P5 srv [port]
 
 Start/stop the development server (toggle). Opens browser automatically and enables live reload.
 
 ```vim
-:P5 server
-:P5 server 8080
+:P5 srv
+:P5 srv 8080
 ```
 
 Set `server.verbose = true` in setup (or pass `--verbose` to `p5d`) to see pretty, color-coded daemon logs, reload state, and browser console/error output in the terminal.
 
 ---
 
-### :P5 cdp [subcommand]
+### :P5 dbg [subcommand]
 
 Open a Chrome DevTools Protocol (CDP) debug panel for your p5.js sketch with 6 tabs.
 It is a lightweight in-editor view (not a full Chrome DevTools UI).
@@ -206,22 +208,22 @@ It is a lightweight in-editor view (not a full Chrome DevTools UI).
 | Info | `6` | Project info, live canvas state (via eval), and LSP document symbols for the current buffer |
 
 ```vim
-:P5 cdp                # Toggle CDP panel
-:P5 cdp connect        # Connect to Chrome debugger
-:P5 cdp disconnect     # Disconnect
-:P5 cdp status         # Show connection status
-:P5 cdp eval <expr>    # Evaluate JS expression
-:P5 cdp break <loc>    # Set breakpoint (e.g., sketch.js:12)
-:P5 cdp continue       # Resume execution
-:P5 cdp pause          # Pause execution
-:P5 cdp pauseExceptions [none|uncaught|all]  # Pause on exceptions
-:P5 cdp reload         # Reload the page
-:P5 cdp screenshot [path]  # Save a screenshot of the page
-:P5 cdp step           # Step over
-:P5 cdp stepIn         # Step into
-:P5 cdp stepOut        # Step out
-:P5 cdp stats          # Open Stats tab
-:P5 cdp network_clear  # Clear the network log
+:P5 dbg                # Toggle CDP panel
+:P5 dbg connect        # Connect to Chrome debugger
+:P5 dbg disconnect     # Disconnect
+:P5 dbg status         # Show connection status
+:P5 dbg eval <expr>    # Evaluate JS expression
+:P5 dbg break <loc>    # Set breakpoint (e.g., sketch.js:12)
+:P5 dbg continue       # Resume execution
+:P5 dbg pause          # Pause execution
+:P5 dbg pauseExceptions [none|uncaught|all]  # Pause on exceptions
+:P5 dbg reload         # Reload the page
+:P5 dbg screenshot [path]  # Save a screenshot of the page
+:P5 dbg step           # Step over
+:P5 dbg stepIn         # Step into
+:P5 dbg stepOut        # Step out
+:P5 dbg stats          # Open Stats tab
+:P5 dbg network_clear  # Clear the network log
 ```
 
 **CDP panel keymaps** (context-aware per tab, HUD only — set
@@ -253,7 +255,7 @@ It is a lightweight in-editor view (not a full Chrome DevTools UI).
 **Keyboard shortcuts** example:
 
 ```lua
-vim.keymap.set("n", "<leader>pd", ":P5 cdp<CR>", { desc = "Toggle CDP debug panel" })
+vim.keymap.set("n", "<leader>pd", ":P5 dbg<CR>", { desc = "Toggle CDP debug panel" })
 ```
 
 **Browser flags:** When CDP is enabled, Chrome launches with graphics-debugging flags:
@@ -327,13 +329,13 @@ The `skchbk/` directory is automatically excluded from gist uploads.
 
 ---
 
-### :P5 list
+### :P5 ls
 
 Open a picker of recently used sketchspaces and change directory to the
 selected one.
 
 ```vim
-:P5 list
+:P5 ls
 ```
 
 ---
@@ -552,12 +554,12 @@ vim.keymap.set("n", "<leader>pc", ":P5 create ", { desc = "Create project" })
 vim.keymap.set("n", "<leader>ps", ":P5 setup<CR>", { desc = "Setup project" })
 
 -- Server
-vim.keymap.set("n", "<leader>pss", ":P5 server<CR>", { desc = "Toggle server" })
-vim.keymap.set("n", "<leader>psd", ":P5 cdp<CR>", { desc = "Toggle CDP debug panel" })
+vim.keymap.set("n", "<leader>pss", ":P5 srv<CR>", { desc = "Toggle server" })
+vim.keymap.set("n", "<leader>psd", ":P5 dbg<CR>", { desc = "Toggle CDP debug panel" })
 
 -- Libraries
-vim.keymap.set("n", "<leader>pi", ":P5 install ", { desc = "Install library" })
-vim.keymap.set("n", "<leader>pu", ":P5 uninstall ", { desc = "Uninstall library" })
+vim.keymap.set("n", "<leader>pi", ":P5 add ", { desc = "Install library" })
+vim.keymap.set("n", "<leader>pu", ":P5 rm ", { desc = "Uninstall library" })
 vim.keymap.set("n", "<leader>pU", ":P5 update<CR>", { desc = "Update libraries" })
 
 -- Gist
@@ -574,7 +576,7 @@ vim.keymap.set("n", "<leader>pd", ":P5 docs<CR>", { desc = "Open p5.js docs" })
 
 ### Server Won't Start
 
-**Symptoms:** Running `:P5 server` shows an error or nothing happens.
+**Symptoms:** Running `:P5 srv` shows an error or nothing happens.
 
 **Solutions:**
 
@@ -593,7 +595,7 @@ vim.keymap.set("n", "<leader>pd", ":P5 docs<CR>", { desc = "Open p5.js docs" })
 3. Try a different port:
 
 ```vim
-   :P5 server 8080
+   :P5 srv 8080
 ```
 
 4. Check Neovim notifications for specific error messages (`:P5Health` can help diagnose missing binary/tools).
@@ -648,7 +650,7 @@ Library installation fails or downloads timeout.
 
 ### Library Install/Uninstall Fails
 
-`:P5 install` or `:P5 uninstall` shows an error.
+`:P5 add` or `:P5 rm` shows an error.
 
 **Solutions:**
 

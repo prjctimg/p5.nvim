@@ -10,6 +10,18 @@ _No unreleased changes._
 
 ---
 
+## v1.0.0-rc1
+
+### Changed
+- **Commands (breaking)** — renamed `:P5` subcommands: `server` → `srv`, `install` → `add`, `uninstall` → `rm`, `list` → `ls`, `cdp` → `dbg`. Old names were removed.
+- **README** — clarify that `p5.nvim` is a Neovim wrapper over [`p5d`](https://github.com/prjctimg/p5d).
+
+### Fixed
+- **CDP panel** — closing/toggling the CDP panel no longer emits a notification and no longer tears down the CDP session/browser/SSE; panel close only hides the window, while full shutdown happens on server stop/Neovim exit.
+- **Process cleanup** — stop spawned `p5d` and shut down CDP resources on `VimLeavePre` to avoid ghost daemon processes after Neovim exits.
+
+---
+
 ## v0.8.25
 
 ### Fixed

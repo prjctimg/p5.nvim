@@ -79,7 +79,6 @@ L.add_library = function(lib_name, version)
 
 	-- Check if already exists
 	if config.libs[lib_name] then
-		core.notify("Library '" .. lib_name .. "' already exists (version: " .. config.libs[lib_name] .. ")", "warn")
 		return
 	end
 
@@ -147,7 +146,6 @@ L.validate_libs = function()
 
 	if cleaned > 0 then
 		vim.fn.writefile(new_content, idx_file)
-		core.notify("Cleaned " .. cleaned .. " broken library link(s)", "info")
 	end
 
 	return { cleaned = cleaned }
@@ -156,7 +154,6 @@ end
 -- Uninstall libraries (remove files and update config)
 L.uninstall_libs = function(lib_names)
 	if not lib_names or #lib_names == 0 then
-		core.notify("No libraries specified", "warn")
 		return
 	end
 
@@ -198,11 +195,9 @@ L.uninstall_libs = function(lib_names)
 	core.write_workspace_config(config)
 
 	if #removed > 0 then
-		core.notify("Removed: " .. table.concat(removed, ", "), "info")
 	end
 
 	if #failed > 0 then
-		core.notify("Failed to remove: " .. table.concat(failed, ", "), "warn")
 	end
 end
 
@@ -353,7 +348,6 @@ end
 -- Install libraries with version check
 L.install_libs = function(pkgs)
 	if not pkgs or #pkgs == 0 then
-		core.notify("No libraries selected", "warn")
 		return
 	end
 
@@ -376,7 +370,6 @@ end
 
 L.do_install = function(to_install)
 	if #to_install == 0 then
-		core.notify("No libraries to install", "info")
 		return
 	end
 
@@ -397,10 +390,8 @@ L.do_install = function(to_install)
 			-- Show single notification
 			if #installed_names > 0 then
 				local msg = "🎉 Installed: " .. table.concat(installed_names, ", ")
-				core.notify(msg, "info")
 			end
 			if #failed_names > 0 then
-				core.notify("Failed: " .. table.concat(failed_names, ", "), "warn")
 			end
 		end
 	end
@@ -424,11 +415,9 @@ end
 L.update_libs = function()
 	local installed = L.load()
 	if #installed == 0 then
-		core.notify("No libraries installed", "warn")
 		return
 	end
 
-	core.notify("Updating " .. #installed .. " libraries...", "info")
 	L.install_libs(installed)
 end
 
