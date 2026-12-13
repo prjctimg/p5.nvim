@@ -10,6 +10,17 @@ _No unreleased changes._
 
 ---
 
+## v1.0.0-rc3
+
+### Changed
+- **Debug module** — renamed Lua module/file `p5.cdp` (`lua/p5/cdp.lua`) to `p5.debug` (`lua/p5/debug.lua`); updated internal requires and debug panel filetype/namespace.
+
+### Fixed
+- **CDP panel timestamps** — panel no longer always prefixes console timestamps; timestamp display is controlled by config (`server.timestamps`, default `false`, overridable via `cdp.timestamps`).
+- **p5d timestamps** — plugin now passes `--timestamps` / `--no-timestamps` to `p5d` so daemon log timestamp behavior follows config.
+
+---
+
 ## v1.0.0-rc1
 
 ### Changed

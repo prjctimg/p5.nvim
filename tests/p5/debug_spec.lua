@@ -1,5 +1,5 @@
 describe("cdp", function()
-	local cdp = require("p5.cdp")
+	local cdp = require("p5.debug")
 	local server = require("p5.server")
 	local core = require("p5.core")
 	local orig_connected = cdp.state.connected

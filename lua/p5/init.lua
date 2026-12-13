@@ -5,7 +5,7 @@ local project = require("p5.project")
 local server = require("p5.server")
 local libraries = require("p5.libraries")
 local gist = require("p5.gist")
-local cdp = require("p5.cdp")
+local cdp = require("p5.debug")
 local commands = require("p5.commands")
 
 I.config = {
@@ -16,6 +16,7 @@ I.config = {
 		browser_fallback = "gui", -- "gui" | "log"
 		browser_split = "right", -- "right" | "left" | "down" | "up"
 		verbose = false,
+		timestamps = false,
 		live_reload = {
 			enabled = true,
 			port = 12002,
@@ -82,7 +83,7 @@ I.setup = function(opts)
 	)
 	libraries.config = vim.tbl_deep_extend("force", libraries.config, I.config)
 	gist.config = I.config
-	cdp.config = vim.tbl_deep_extend("force", cdp.config, I.config.cdp or {})
+	cdp.config = vim.tbl_deep_extend("force", cdp.config, { timestamps = I.config.server.timestamps }, I.config.cdp or {})
 	cdp.config.view = vim.tbl_deep_extend("force", cdp.config.view or {}, I.config.view or {})
 
 	local hl = vim.api.nvim_set_hl

@@ -5,7 +5,7 @@ local project = require("p5.project")
 local server = require("p5.server")
 local libraries = require("p5.libraries")
 local gist = require("p5.gist")
-local cdp = require("p5.cdp")
+local cdp = require("p5.debug")
 
 Cm.setup = function(opts)
 	local require_sketchspace = opts.require_sketchspace

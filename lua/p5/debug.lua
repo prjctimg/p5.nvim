@@ -4,7 +4,7 @@ local core = require("p5.core")
 local set_opt = vim.api.nvim_set_option_value
 local is_win = vim.api.nvim_win_is_valid
 local is_buf = vim.api.nvim_buf_is_valid
-local ns = { debug = vim.api.nvim_create_namespace("p5-cdp-debug") }
+local ns = { debug = vim.api.nvim_create_namespace("p5-debug") }
 
 C.config = {
 	enabled = false,
@@ -12,6 +12,7 @@ C.config = {
 	browser_flags = {},
 	keymaps = true,
 	close_browser_on_close = true,
+	timestamps = false,
 	view = { position = "below", height = 10 },
 }
 
@@ -837,7 +838,7 @@ C.open = function()
 
 	C.state.mode = "panel"
 	local buf = vim.api.nvim_create_buf(false, true)
-	set_opt("filetype", "p5-cdp", { buf = buf })
+	set_opt("filetype", "p5-debug", { buf = buf })
 	set_opt("buftype", "nofile", { buf = buf })
 	set_opt("bufhidden", "wipe", { buf = buf })
 	set_opt("swapfile", false, { buf = buf })
@@ -1604,7 +1605,12 @@ C._render_console = function()
 		if search ~= "" and not msg:lower():find(search:lower(), 1, true) then
 			goto continue
 		end
-		local line = string.format(" [%s] %s %s", ts, lvl, msg)
+		local line
+		if C.config.timestamps and ts ~= "" then
+			line = string.format(" [%s] %s %s", ts, lvl, msg)
+		else
+			line = string.format(" %s %s", lvl, msg)
+		end
 		table.insert(lines, line)
 		if entry.stack and #entry.stack > 0 then
 			for _, frame in ipairs(entry.stack) do

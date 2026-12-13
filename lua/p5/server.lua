@@ -1,14 +1,14 @@
 -- Live server management
 local S = {}
 local core = require("p5.core")
-local cdp = require("p5.cdp")
+local cdp = require("p5.debug")
 local project = require("p5.project")
 
 local function slog(msg, level)
 	local port = S.port
 	level = level or "info"
 	pcall(function()
-		local cdpmod = require("p5.cdp")
+		local cdpmod = require("p5.debug")
 		cdpmod.push_console(level, msg, "p5nvim")
 	end)
 	if not (port and S.server_job) then
@@ -302,6 +302,12 @@ S.start = function(port)
 		table.insert(cmd, "--verbose")
 	end
 
+	if S.config.timestamps then
+		table.insert(cmd, "--timestamps")
+	else
+		table.insert(cmd, "--no-timestamps")
+	end
+
 	S.port = port
 
 	S.server_job = vim.fn.jobstart(cmd, {
@@ -315,7 +321,7 @@ S.start = function(port)
 				if line and line ~= "" then
 					vim.schedule(function()
 						pcall(function()
-							require("p5.cdp").push_console("info", line, "p5d")
+							require("p5.debug").push_console("info", line, "p5d")
 						end)
 					end)
 				end
@@ -329,7 +335,7 @@ S.start = function(port)
 				if line and line ~= "" then
 					vim.schedule(function()
 						pcall(function()
-							require("p5.cdp").push_console("error", line, "p5d")
+							require("p5.debug").push_console("error", line, "p5d")
 						end)
 					end)
 				end
