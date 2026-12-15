@@ -116,24 +116,23 @@ P5 cdp
 
 ### :P5 (interactive menu)
 
-Open an interactive menu with all available commands. This is the default when
+Open a floating picker with all available commands. This is the default when
 `:P5` is called without arguments.
 
 ```vim
-:P5              # Open interactive menu
+:P5              # Open picker
 ```
 
-The menu shows context-aware labels (e.g. "Stop server" when the server is
-running vs "Start server" when it's not).
+The picker shows hotkeys, descriptions, and context-aware labels (e.g. "Stop
+server" when the server is running vs "Start server" when it's not). Use
+`j`/`k` (or arrows) to move, `<CR>` to run, a hotkey to jump, and `q` to close.
 
 ---
 
 ### :P5 new [name]
 
-Create a new sketchspace. Scaffold + `sketch.js` open immediately; p5.js downloads in
-the background from cache/CDN. You are prompted for **global** vs **instance** mode
-unless `sketch.mode` is set in setup. If a newer p5.js exists online, you are prompted
-to upgrade (create/setup only). Offline uses the versioned cache when available.
+Create a new sketchspace by running `p5d init [sketch-name]` under the hood,
+then open it in Neovim.
 
 ```vim
 :P5 new my-sketch

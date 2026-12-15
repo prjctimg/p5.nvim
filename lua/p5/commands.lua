@@ -158,8 +158,7 @@ Cm.setup = function(opts)
 		vim.cmd("help p5.nvim")
 	end
 
-	handlers.sync = function(_)
-	end
+	handlers.sync = function(_) end
 
 	handlers.gist = function(args)
 		if not require_sketchspace("Gist") then
@@ -260,59 +259,157 @@ Cm.setup = function(opts)
 	end
 
 	handlers.menu = function()
-		local server_status = server.server_job and "Stop server" or "Start server"
-		local menu_options = {
-			"New sketchspace",
-			"Open recent sketchspace",
-			"Init sketchspace",
-			"Install library",
-			"Uninstall library",
-			server_status,
-			"Open docs",
-			"Update libraries",
-			"Create gist",
-			"Download sketchbook",
+		local on = server.server_job ~= nil
+		local items = {
+			{
+				key = "n",
+				label = "New sketchspace",
+				desc = "Create a new sketchspace",
+				run = function()
+					handlers.new({})
+				end,
+			},
+			{ key = "r", label = "Recent sketchspaces", desc = "Open a recent sketchspace", run = handlers.ls },
+			{ key = "i", label = "Init sketchspace", desc = "Set up current directory", run = handlers.init },
+			{
+				key = "a",
+				label = "Add library",
+				desc = "Install a p5 library",
+				run = function()
+					handlers.add({})
+				end,
+			},
+			{
+				key = "x",
+				label = "Remove library",
+				desc = "Uninstall a p5 library",
+				run = function()
+					handlers.rm({})
+				end,
+			},
+			{
+				key = "s",
+				label = on and "Stop server" or "Start server",
+				desc = on and "Stop the local dev server" or "Start the local dev server",
+				run = function()
+					handlers.srv({})
+				end,
+			},
+			{ key = "d", label = "Open docs", desc = "p5.nvim help", run = handlers.docs },
+			{
+				key = "u",
+				label = "Update libraries",
+				desc = "Update installed libraries",
+				run = function()
+					handlers.update({})
+				end,
+			},
+			{
+				key = "g",
+				label = "Create gist",
+				desc = "Share sketch as GitHub gist",
+				run = function()
+					handlers.gist({})
+				end,
+			},
+			{
+				key = "b",
+				label = "Download sketchbook",
+				desc = "Clone gists from GitHub",
+				run = function()
+					handlers.skchbk({})
+				end,
+			},
 		}
-		local menu_dispatch = {
-			["New sketchspace"] = function()
-				handlers.new({})
-			end,
-			["Open recent sketchspace"] = function()
-				handlers.ls()
-			end,
-			["Init sketchspace"] = function()
-				handlers.init()
-			end,
-			["Install library"] = function()
-				handlers.add({})
-			end,
-			["Uninstall library"] = function()
-				handlers.rm({})
-			end,
-			["Start server"] = function()
-				handlers.srv({})
-			end,
-			["Stop server"] = function()
-				handlers.srv({})
-			end,
-			["Open docs"] = function()
-				handlers.docs()
-			end,
-			["Update libraries"] = function()
-				handlers.update({})
-			end,
-			["Create gist"] = function()
-				handlers.gist({})
-			end,
-			["Download sketchbook"] = function()
-				handlers.skchbk({})
-			end,
-		}
-		vim.ui.select(menu_options, { prompt = "p5.nvim:" }, function(choice)
-			if choice and menu_dispatch[choice] then
-				menu_dispatch[choice]()
+
+		local ns = vim.api.nvim_create_namespace("p5_menu")
+		local lw = 0
+		for _, it in ipairs(items) do
+			lw = math.max(lw, vim.fn.strdisplaywidth(it.label))
+		end
+		local lines = {}
+		for _, it in ipairs(items) do
+			local pad = string.rep(" ", lw - vim.fn.strdisplaywidth(it.label))
+			table.insert(lines, string.format("  %s  %s%s  %s  ", it.key, it.label, pad, it.desc))
+		end
+
+		local width = 0
+		for _, l in ipairs(lines) do
+			width = math.max(width, vim.fn.strdisplaywidth(l))
+		end
+		local height = #items
+		local buf = vim.api.nvim_create_buf(false, true)
+		vim.api.nvim_buf_set_lines(buf, 0, -1, false, lines)
+		vim.bo[buf].modifiable = false
+		vim.bo[buf].bufhidden = "wipe"
+		vim.bo[buf].buftype = "nofile"
+		vim.bo[buf].filetype = "p5menu"
+
+		local win = vim.api.nvim_open_win(buf, true, {
+			relative = "editor",
+			row = math.floor((vim.o.lines - height) / 2) - 1,
+			col = math.floor((vim.o.columns - width) / 2),
+			width = width,
+			height = height,
+			style = "minimal",
+			border = "rounded",
+			title = "  p5.nvim  ",
+			title_pos = "center",
+			footer = " <cr> run  j/k move  q close ",
+			footer_pos = "center",
+		})
+		vim.wo[win].cursorline = true
+		vim.wo[win].winhl =
+			"Normal:P5MenuNormal,FloatBorder:P5MenuBorder,CursorLine:P5MenuSel,FloatTitle:P5MenuTitle,FloatFooter:P5MenuFooter"
+		vim.wo[win].cursorlineopt = "line"
+
+		for i, it in ipairs(items) do
+			local row = i - 1
+			local key_col = 2
+			local label_col = key_col + #it.key + 2
+			local desc_col = label_col + #it.label + (lw - vim.fn.strdisplaywidth(it.label)) + 2
+			vim.api.nvim_buf_set_extmark(buf, ns, row, key_col, {
+				end_col = key_col + #it.key,
+				hl_group = "P5MenuKey",
+			})
+			vim.api.nvim_buf_set_extmark(buf, ns, row, label_col, {
+				end_col = label_col + #it.label,
+				hl_group = "P5MenuLabel",
+			})
+			vim.api.nvim_buf_set_extmark(buf, ns, row, desc_col, {
+				end_col = #lines[i],
+				hl_group = "P5MenuDesc",
+			})
+		end
+
+		local function close()
+			if win and vim.api.nvim_win_is_valid(win) then
+				vim.api.nvim_win_close(win, true)
 			end
-		end)
+		end
+
+		local function run(idx)
+			local it = items[idx]
+			close()
+			if it and it.run then
+				vim.schedule(it.run)
+			end
+		end
+
+		local kopts = { buffer = buf, nowait = true, silent = true }
+		vim.keymap.set("n", "q", close, kopts)
+		vim.keymap.set("n", "<Esc>", close, kopts)
+		vim.keymap.set("n", "<CR>", function()
+			run(vim.api.nvim_win_get_cursor(win)[1])
+		end, kopts)
+		for i, it in ipairs(items) do
+			vim.keymap.set("n", it.key, function()
+				run(i)
+			end, kopts)
+			vim.keymap.set("n", tostring(i), function()
+				run(i)
+			end, kopts)
+		end
 	end
 
 	handlers.ls = function()

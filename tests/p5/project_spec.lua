@@ -251,23 +251,22 @@ describe("create_project", function()
 		assert.is_false(ok)
 	end)
 
-	it("scaffolds immediately with explicit mode", function()
-		local orig_resolve = C.resolve_p5_version
-		local orig_hydrate = P.hydrate_assets
-		C.resolve_p5_version = function(opts)
-			if opts and opts.on_done then opts.on_done("2.3.1", false) end
+	it("calls p5d init under the hood", function()
+		local cmd
+		local orig_jobstart = vim.fn.jobstart
+		vim.fn.jobstart = function(c, opts)
+			cmd = c
+			vim.fn.mkdir(tmp .. "/fresh", "p")
+			if opts and opts.on_exit then
+				opts.on_exit(1, 0)
+			end
+			return 1
 		end
-		P.hydrate_assets = function(_, _, cb)
-			if cb then cb(true) end
-		end
-		local ok = P.create_project("fresh", { mode = "global" })
+		local ok = P.create_project("fresh")
 		assert.is_true(ok)
-		assert.is_true(C.is_file(tmp .. "/fresh/sketch.js"))
-		local sketch = table.concat(vim.fn.readfile(tmp .. "/fresh/sketch.js"), "\n")
-		assert.matches("function setup", sketch)
-		C.resolve_p5_version = orig_resolve
-		P.hydrate_assets = orig_hydrate
-		vim.fn.delete(tmp .. "/fresh", "rf")
+		assert.are.same("init", cmd[2])
+		assert.are.same("fresh", cmd[3])
+		vim.fn.jobstart = orig_jobstart
 	end)
 end)
 

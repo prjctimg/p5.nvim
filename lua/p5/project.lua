@@ -4,6 +4,18 @@ local libraries = require("p5.libraries")
 
 P.config = P.config or {}
 
+local function p5d_bin()
+	local root = core.plugin_root()
+	for _, name in ipairs({ "p5d", "p5d.exe" }) do
+		local p = root .. "/" .. name
+		if core.is_file(p) then
+			return p
+		end
+	end
+	local p = vim.fn.exepath("p5d")
+	return p ~= "" and p or nil
+end
+
 local TEMPLATES = {
 	instance = [[const sketch = (p) => {
   p.setup = () => {
@@ -253,21 +265,6 @@ local function open_project(path, name)
 	vim.cmd({ cmd = "edit", args = { path .. "/sketch.js" } })
 end
 
-local function after_scaffold(path, name, mode, preferred)
-	open_project(path, name)
-	core.resolve_p5_version({
-		preferred = preferred or core.p5_version(),
-		prompt = true,
-		on_done = function(version)
-			local cfg = core.read_json(path .. "/p5.json") or {}
-			cfg.version = version
-			cfg.mode = mode
-			core.write_json(path .. "/p5.json", cfg)
-			P.hydrate_assets(path, version)
-		end,
-	})
-end
-
 P.create_project = function(name, opts)
 	opts = opts or {}
 	name = name or "p5-sketch"
@@ -290,30 +287,20 @@ P.create_project = function(name, opts)
 		search_dir = parent
 	end
 
-	local function run(mode)
-		local preferred = (P.config and P.config.p5 and P.config.p5.version) or core.p5_version() or core.latest_cached_p5_version()
-		P.scaffold(path, { mode = mode, version = preferred })
-		after_scaffold(path, name, mode, preferred)
-	end
+	local bin = p5d_bin() or "p5d"
 
-	local mode = opts.mode
-	if not mode and P.config and P.config.sketch then
-		mode = P.config.sketch.mode
-	end
-
-	if mode == "global" or mode == "instance" then
-		run(mode)
-		return true
-	end
-
-	vim.ui.select({ "global", "instance" }, {
-		prompt = "Sketch mode:",
-	}, function(choice)
-		if not choice then
-			return
-		end
-		run(choice)
-	end)
+	vim.fn.jobstart({ bin, "init", name }, {
+		cwd = vim.fn.getcwd(),
+		on_exit = function(_, code)
+			vim.schedule(function()
+				if code ~= 0 then
+					vim.notify("p5: p5d init failed (exit " .. tostring(code) .. ")", vim.log.levels.ERROR)
+					return
+				end
+				open_project(path, name)
+			end)
+		end,
+	})
 	return true
 end
 

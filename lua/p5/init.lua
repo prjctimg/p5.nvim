@@ -110,6 +110,15 @@ I.setup = function(opts)
 	hl(0, "P5CDPInfoSymbol", { fg = "#bd93f9" })
 	hl(0, "P5CDPInfoLabel", { fg = "#6272a4" })
 
+	hl(0, "P5MenuNormal", { link = "NormalFloat", default = true })
+	hl(0, "P5MenuBorder", { link = "FloatBorder", default = true })
+	hl(0, "P5MenuTitle", { link = "Title", default = true })
+	hl(0, "P5MenuKey", { link = "Special", default = true })
+	hl(0, "P5MenuLabel", { link = "Normal", default = true })
+	hl(0, "P5MenuDesc", { link = "Comment", default = true })
+	hl(0, "P5MenuSel", { link = "CursorLine", default = true })
+	hl(0, "P5MenuFooter", { link = "Comment", default = true })
+
 	local has_snacks, snacks = pcall(require, "snacks")
 	if has_snacks then
 		snacks.toggle.new({
