@@ -183,8 +183,9 @@ C.notify = function(msg, level)
 		warn = vim.log.levels.WARN,
 		error = vim.log.levels.ERROR,
 	}
+	local m = level == "ok" and ("🎉 " .. msg) or msg
 	vim.schedule(function()
-		vim.notify(msg, level_map[level], { title = "p5.nvim 🌸" })
+		vim.notify(m, level_map[level], { title = "p5.nvim 🌸" })
 	end)
 end
 
@@ -641,16 +642,18 @@ end
 -- Execute steps sequentially, each receiving a next() callback
 C.step_runner = function(steps, cb)
 	local i = 1
-	local function next_fn()
+	local function run()
 		if i <= #steps then
 			local s = steps[i]
 			i = i + 1
-			s(next_fn)
+			s(function()
+				vim.schedule(run)
+			end)
 		elseif cb then
 			cb()
 		end
 	end
-	next_fn()
+	run()
 end
 
 return C
