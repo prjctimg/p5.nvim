@@ -261,6 +261,10 @@ I.setup = function(opts)
 			server.check_update()
 		end)
 	end, 100)
+
+	pcall(function()
+		require("luasnip.loaders.from_vscode").lazy_load({ paths = { core.plugin_root() .. "/snippets" } })
+	end)
 end
 
 return I

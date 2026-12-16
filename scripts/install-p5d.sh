@@ -49,18 +49,16 @@ EXE_SUFFIX=""
 case "$(uname -s 2>/dev/null || echo unknown)" in
   MINGW*|MSYS*|CYGWIN*) EXE_SUFFIX=".exe" ;;
 esac
-DEST_LOCAL="$PLUGIN_ROOT/${BIN_NAME}${EXE_SUFFIX}"
 DEST_PATH="$INSTALL_DIR/${BIN_NAME}${EXE_SUFFIX}"
 
 install_copy() {
   local src="$1"
   chmod +x "$src" 2>/dev/null || true
   mkdir -p "$INSTALL_DIR"
-  rm -f "$DEST_PATH" "$DEST_LOCAL"
+  rm -f "$DEST_PATH"
   cp "$src" "$DEST_PATH"
-  cp "$src" "$DEST_LOCAL"
-  chmod +x "$DEST_PATH" "$DEST_LOCAL" 2>/dev/null || true
-  log "Installed ${BIN_NAME}${EXE_SUFFIX} to $DEST_PATH and $DEST_LOCAL"
+  chmod +x "$DEST_PATH" 2>/dev/null || true
+  log "Installed ${BIN_NAME}${EXE_SUFFIX} to $DEST_PATH"
 }
 
 download_prebuilt() {

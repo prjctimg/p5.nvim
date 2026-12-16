@@ -71,13 +71,11 @@ publish sketchspaces in Neovim.
 ```
 
 The install step downloads a prebuilt `p5d` binary for your platform from
-[p5d Releases](https://github.com/prjctimg/p5d/releases) when available. If
-nomatching prebuilt is available, it clones
+[p5d Releases](https://github.com/prjctimg/p5d/releases) when available. If no
+matching prebuilt is available, it clones
 [prjctimg/p5d](https://github.com/prjctimg/p5d), builds it with Cargo, installs
 the binary, and cleans up build artifacts. The binary is installed to
-`~/.local/bin/p5d` (ensure it is in your `PATH`) and copied into the plugin
-
-> root.
+`~/.local/bin/p5d` (ensure it is in your `PATH`).
 
 ---
 
@@ -104,11 +102,7 @@ like this:
 - `gist`: Gist metadata object (optional) with `url` (`"user/gistId"`) and
   `title`
 
-> [!important]
->
-> This file is needed for setting up and running `sketchspaces`.
->
-> It currently only works with `p5d`.
+This file is needed for setting up and running sketchspaces.
 
 ---
 
@@ -209,91 +203,27 @@ in the terminal.
 
 ### :P5 dbg [subcommand]
 
-Open a Chrome DevTools Protocol (CDP) debug panel for your p5.js sketch with 6
-tabs. It is a lightweight in-editor view (not a full Chrome DevTools UI).
-
-| Tab     | Key | What it shows                                                                                     |
-| ------- | --- | ------------------------------------------------------------------------------------------------- |
-| Console | `1` | Browser console logs/errors and exception stack traces (with basic level filter/search)           |
-| Network | `2` | Request log: method, status, time, type/MIME/size (when available), URL, and load errors          |
-| Eval    | `3` | Evaluate JS expressions in the page context (or current call frame while paused)                  |
-| Debug   | `4` | Breakpoints (set/remove), pause/continue/step, call stack, and scope/`this` values when paused    |
-| Stats   | `5` | Runtime metrics sampled from CDP `Performance.metrics` (FPS delta, JS heap, DOM nodes, listeners) |
-| Info    | `6` | Project info, live canvas state (via eval), and LSP document symbols for the current buffer       |
+Open a Chrome DevTools Protocol (CDP) debug panel for the current sketch (Console, Network, Eval, Debug, Stats, Info).
 
 ```vim
-:P5 dbg                # Toggle CDP panel
-:P5 dbg connect        # Connect to Chrome debugger
-:P5 dbg disconnect     # Disconnect
-:P5 dbg status         # Show connection status
-:P5 dbg eval <expr>    # Evaluate JS expression
-:P5 dbg break <loc>    # Set breakpoint (e.g., sketch.js:12)
-:P5 dbg continue       # Resume execution
-:P5 dbg pause          # Pause execution
-:P5 dbg pauseExceptions [none|uncaught|all]  # Pause on exceptions
-:P5 dbg reload         # Reload the page
-:P5 dbg screenshot [path]  # Save a screenshot of the page
-:P5 dbg step           # Step over
-:P5 dbg stepIn         # Step into
-:P5 dbg stepOut        # Step out
-:P5 dbg stats          # Open Stats tab
-:P5 dbg network_clear  # Clear the network log
+:P5 dbg                  # Toggle panel
+:P5 dbg connect          # Connect
+:P5 dbg disconnect       # Disconnect
+:P5 dbg status           # Connection status
+:P5 dbg eval <expr>      # Evaluate JS
+:P5 dbg break <file:ln>  # Set breakpoint
+:P5 dbg continue         # Resume
+:P5 dbg pause            # Pause
+:P5 dbg step             # Step over
+:P5 dbg stepIn           # Step into
+:P5 dbg stepOut          # Step out
+:P5 dbg reload           # Reload page
+:P5 dbg screenshot [p]   # Save screenshot
 ```
 
-**CDP panel keymaps** (context-aware per tab, HUD only — set
-`cdp.keymaps = false` to disable):
+The panel has context-aware keymaps (`1`-`6` tabs, `q` close, etc.). Disable with `cdp.keymaps = false`.
 
-| Key         | Console    | Network    | Eval       | Debug             | Stats           | Info        |
-| ----------- | ---------- | ---------- | ---------- | ----------------- | --------------- | ----------- |
-| `1`-`6`     | Switch tab | Switch tab | Switch tab | Switch tab        | Switch tab      | Switch tab  |
-| `q`/`<Esc>` | Close      | Close      | Close      | Close             | Close           | Close       |
-| `c`         | Clear      | Clear      | Clear      | Clear             | Clear           | —           |
-| `r`         | Refresh    | Refresh    | —          | —                 | Toggle sampling | Refresh LSP |
-| `<CR>`      | —          | —          | Enter expr | Set BP            | —               | Jump to sym |
-| `f`         | Filter     | —          | —          | —                 | —               | —           |
-| `/`         | Search     | Search     | —          | —                 | —               | —           |
-| `p`         | —          | —          | —          | Pause             | —               | —           |
-| `P`         | —          | —          | —          | Pause on exc.     | —               | —           |
-| `s`         | —          | —          | —          | Step over         | —               | —           |
-| `i`         | —          | —          | —          | Step into         | —               | —           |
-| `o`         | —          | —          | —          | Step out          | —               | —           |
-| `x`         | —          | —          | —          | Continue          | —               | —           |
-| `b`         | —          | —          | —          | Set breakpoint    | —               | —           |
-| `d`         | —          | —          | —          | Remove breakpoint | —               | —           |
-| `D`         | —          | Clear all  | —          | —                 | —               | —           |
-| `R`         | Reload     | Reload     | Reload     | Reload            | Reload          | Reload      |
-| `S`         | Screenshot | Screenshot | Screenshot | Screenshot        | Screenshot      | Screenshot  |
-| `K`/`J`     | —          | —          | —          | —                 | —               | Nav symbols |
-| `g`/`G`     | Top/Bot    | Top/Bot    | Top/Bot    | Top/Bot           | Top/Bot         | Top/Bot     |
-
-**Keyboard shortcuts** example:
-
-```lua
-vim.keymap.set("n", "<leader>pd", ":P5 dbg<CR>", { desc = "Toggle CDP debug panel" })
-```
-
-**Browser flags:** When CDP is enabled, Chrome launches with graphics-debugging
-flags: `--enable-gpu-rasterization`, `--disable-frame-rate-limit`,
-`--enable-precise-memory-info`, and more. Configure via
-`setup({ cdp = { browser_flags = { ... } } })`.
-
-**Isolation:** The CDP Chrome instance always runs with its own temp
-`--user-data-dir` (cleaned up on close when
-`cdp.close_browser_on_close = true`), so the debugging port is bound even when a
-regular Chrome/Chromium is already running.
-
-**Troubleshooting — port not exposed:** If you launched Chrome manually with
-`--remote-debugging-port` and nothing appears on that port, a pre-existing
-Chrome instance likely ignored the flag. Quit all Chrome processes, or let
-p5.nvim launch its own isolated instance (the default).
-
-**Notes:** Breakpoints resolve against served script URLs, evaluation runs on
-the current call frame while paused, `screenshot` saves a PNG, and reload
-bypasses the cache. The panel targets the page served from the dev server origin
-when connecting. Stats are sampled runtime metrics (not a Chrome Performance
-trace/profiler).
-
----
+When CDP is enabled, p5.nvim launches an isolated Chrome instance with its own temp profile (cleaned up on close when `cdp.close_browser_on_close = true`).
 
 ### :P5 gist [desc|sync|edit]
 
@@ -334,9 +264,6 @@ Update all installed libraries or specific ones.
 Clone all gists from a GitHub user into a local `skchbk/` directory. Each gist
 is saved in its own subdirectory named after the gist description.
 
-Requires a [dedicated GitHub account](https://docs.github.com/en/gists) whose
-gists are all valid p5.js sketches.
-
 ```vim
 :P5 skchbk                # Clone all gists from configured user
 :P5 skchbk list           # Browse local sketches or browse/list remotely
@@ -346,6 +273,9 @@ If `skchbk/` doesn't exist or is empty, `:P5 skchbk list` prompts you to clone
 all gists or browse them remotely and clone individual ones.
 
 The `skchbk/` directory is automatically excluded from gist uploads.
+
+See the [sketchbook](https://github.com/prjctimg/sketchbook) template on how to
+sync your changes immediately for preview.
 
 ---
 
@@ -372,70 +302,9 @@ Open the p5.nvim help docs (`:help p5.nvim`).
 
 ## Snippets ✂️
 
-p5.nvim ships with 100+ p5.js code snippets in VS Code JSON format. All snippets
-use a `p5-` prefix to avoid conflicts with other snippet packs.
+p5.nvim ships 100+ p5.js snippets (VS Code JSON format, `p5-` prefix). They are loaded automatically when LuaSnip is available; for other snippet engines, the `snippets/` directory is on runtimepath.
 
-### Installation
-
-Snippets are auto-discovered from runtimepath. Just add a snippet loader:
-
-**LuaSnip:**
-
-```lua
-require("luasnip.loaders.from_vscode").lazy_load()
-```
-
-**blink.cmp (default preset):** Auto-discovered, zero configuration.
-
-**blink.cmp (luasnip preset):**
-
-```lua
--- Already using luasnip? snippets are auto-discovered via luasnip
-sources = {
-  default = { "lsp", "path", "snippets", "buffer" },
-}
-```
-
-**nvim-cmp:**
-
-```lua
-cmp.setup({
-  snippet = {
-    expand = function(args)
-      require("luasnip").lsp_expand(args.body)
-    end,
-  },
-  sources = {
-    { name = "luasnip" },
-  },
-})
-```
-
-### Trigger Convention
-
-Type `p5-` followed by the snippet name in a `.js` file to trigger:
-
-| Category          | Example Trigger                                                  | Expands To                       |
-| ----------------- | ---------------------------------------------------------------- | -------------------------------- |
-| Lifecycle         | `p5-sketch`, `p5-setup`, `p5-draw`, `p5-preload`                 | Full sketch skeleton or function |
-| Paired constructs | `p5-push`, `p5-beginshape`, `p5-loadpixels`, `p5-creategraphics` | Block with open/close calls      |
-| Vertex calls      | `p5-vertex`, `p5-curvevertex`, `p5-beziervertex`                 | Single vertex() inside shape     |
-| Basic shapes      | `p5-canvas`, `p5-circle`, `p5-rect`, `p5-line`                   | Common 2D primitives             |
-| Color & style     | `p5-fill`, `p5-stroke`, `p5-nofill`, `p5-colormode-hsb`          | Color and attribute setters      |
-| Transformations   | `p5-translate`, `p5-rotate`, `p5-scale`                          | Coordinate transforms            |
-| Math & vector     | `p5-map`, `p5-constrain`, `p5-random`, `p5-vector`               | Math utilities                   |
-| Typography        | `p5-text`, `p5-textsize`, `p5-loadfont`, `p5-textalign`          | Text rendering                   |
-| Images            | `p5-loadimage`, `p5-pixels`, `p5-tint`, `p5-filter`              | Image loading and processing     |
-| Events            | `p5-mousepressed`, `p5-keypressed`, `p5-mousedragged`            | Input event handlers             |
-| 3D / WebGL        | `p5-box`, `p5-sphere`, `p5-orbitcontrol`, `p5-texture`           | 3D primitives and lights         |
-| DOM               | `p5-createslider`, `p5-createbutton`, `p5-createselect`          | UI elements                      |
-| Sound             | `p5-loadsound`, `p5-fft`, `p5-oscillator`                        | Audio playback and analysis      |
-| IO                | `p5-loadjson`, `p5-loadstrings`, `p5-savecanvas`                 | Data loading and saving          |
-| Common idioms     | `p5-forgrid`, `p5-forpolar`, `p5-particles`, `p5-bounce`         | Multi-line patterns              |
-
-### Example
-
-Typing `p5-sketch` and expanding gives:
+Example: type `p5-sketch` and expand to get:
 
 ```javascript
 function setup() {
@@ -446,19 +315,6 @@ function draw() {
 	background(220);
 }
 ```
-
-Typing `p5-beginshape` and expanding gives:
-
-```javascript
-beginShape();
-vertex(x, y);
-endShape(CLOSE);
-```
-
-All tab stops (`$1`, `$2`, etc.) are navigable; press `<Tab>` to jump between
-them (requires luasnip or blink.cmp luasnip preset).
-
----
 
 ## Configuration ⚡
 
@@ -681,7 +537,7 @@ and synced into this repo. Do not regenerate them locally.
 
 <!-- CONTRIBUTORS -->
 <p align="left">
-  <a href="https://github.com/Petingoso"><img src="https://github.com/Petingoso.png?size=80" width="50" height="50" style="border-radius:50%;margin:4px;" alt="Petingoso"/></a> <a href="https://github.com/iseeheaven"><img src="https://github.com/iseeheaven.png?size=80" width="50" height="50" style="border-radius:50%;margin:4px;" alt="iseeheaven"/></a> <a href="https://github.com/prjctimg"><img src="https://github.com/prjctimg.png?size=80" width="50" height="50" style="border-radius:50%;margin:4px;" alt="prjctimg"/></a>
+  <a href="https://github.com/Petingoso"><img src="https://github.com/Petingoso.png?size=80" width="50" height="50" style="border-radius:50%;margin:4px;" alt="Petingoso"/></a> <a href="https://github.com/prjctimg"><img src="https://github.com/prjctimg.png?size=80" width="50" height="50" style="border-radius:50%;margin:4px;" alt="prjctimg"/></a>
 </p>
 <!-- /CONTRIBUTORS -->
 

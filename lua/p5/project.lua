@@ -63,7 +63,7 @@ local TSCONFIG = [[{
     "target": "ES2022",
     "module": "ESNext",
     "lib": ["DOM", "ES2022"],
-    "strict": true,
+    "strict": false,
     "allowJs": true,
     "checkJs": true,
     "moduleResolution": "bundler",
